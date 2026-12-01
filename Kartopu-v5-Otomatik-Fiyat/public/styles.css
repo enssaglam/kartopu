@@ -393,3 +393,69 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 @media(max-width:360px){.topbar{padding-left:16px;padding-right:16px;}.screen{padding-left:12px;padding-right:12px;}.portfolio-hero{padding:15px;}.hero-metrics span{font-size:11px;}.asset-card{padding:13px 10px;gap:6px;}.avatar{width:36px;height:36px;flex-basis:36px;margin-right:9px;}.asset-value>strong{font-size:16px;}.asset-identity strong{font-size:16px;}.asset-identity small{font-size:12px;}.goal-received{font-size:11px;padding:9px;}.goal-received strong{font-size:14px;}.topbar h1{font-size:25px;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
 .screen{animation:none;}
+
+/* Monthly activity and received-dividend analytics */
+.analytics-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.analytics-shortcuts button{display:flex;align-items:center;gap:9px;padding:13px 10px;border:1px solid var(--paper-line);background:var(--card-bg);border-radius:13px;text-align:left;color:var(--ink);min-width:0;box-shadow:var(--shadow);}
+.analytics-shortcuts strong,.analytics-shortcuts small{display:block;}
+.analytics-shortcuts strong{font-size:13px;letter-spacing:-.02em;line-height:1.3;}
+.analytics-shortcuts small{font-size:11px;color:var(--ink-soft);line-height:1.45;margin-top:4px;}
+.shortcut-icon{width:24px;height:24px;flex:0 0 24px;color:#A37A26;}
+.shortcut-icon svg{width:24px;height:24px;}
+.analytics-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 16px;}
+.analytics-toolbar h1{font-size:clamp(19px,5.5vw,24px);margin:0;line-height:1.22;min-width:0;}
+.period-picker{flex:0 0 auto;}
+.period-picker select{appearance:none;-webkit-appearance:none;background:var(--card-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23708074' stroke-width='2'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 9px center;color:var(--ink);border:1px solid var(--paper-line);border-radius:11px;padding:8px 29px 8px 11px;font-size:13px;min-height:37px;max-width:160px;}
+.analytics-hero{position:relative;overflow:hidden;padding:19px;}
+.analytics-hero .hero-value{position:relative;z-index:1;display:block;font-size:35px;margin:10px 0 7px;}
+.analytics-hero h2,.analytics-hero p{position:relative;z-index:1;}
+.analytics-hero>p{font-size:13px;margin:5px 0;line-height:1.5;color:#E0EADC;max-width:94%;}
+.analytics-hero>p.report-rate-note{font-size:11px;color:#EAD183;margin-top:8px;}
+.analytics-hero::after{content:'';position:absolute;right:-50px;bottom:-65px;width:125px;height:125px;border:2px solid #C9A24B;border-radius:50%;box-shadow:0 0 0 10px #103B2A,0 0 0 12px #C9A24B,0 0 0 22px #103B2A,0 0 0 24px #C9A24B;opacity:.72;pointer-events:none;}
+.report-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.report-kpis .card{padding:14px;min-width:0;}
+.report-kpis h2{font-size:13px;font-weight:500;margin-bottom:6px;letter-spacing:-.01em;}
+.report-kpis strong{font-size:25px;letter-spacing:-.04em;line-height:1.2;overflow-wrap:anywhere;}
+.report-kpis strong>span{font-size:18px;}
+.report-list h2{margin-bottom:12px;}
+.report-row{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 0;gap:8px;border:0;border-bottom:1px solid var(--paper-line);background:transparent;color:var(--ink);text-align:left;}
+.report-row:last-of-type{border-bottom:0;}
+.report-row .asset-identity{flex:1;min-width:0;}
+.report-row .asset-identity strong{font-size:15px;}
+.report-row .asset-identity small{font-size:12px;}
+.report-row .avatar{width:35px;height:35px;flex-basis:35px;margin-right:10px;}
+.report-row-amount{font-size:16px;letter-spacing:-.025em;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.report-list>.helper-text{font-size:12px;margin:10px 0 0;}
+.report-empty{padding:10px 0;margin:0;font-size:14px;}
+.report-navigation,.growth-entry{width:100%;margin:0 0 14px;min-height:43px;font-size:14px;}
+.growth-entry{margin-bottom:0;}
+.dividend-chart-card .section-heading{align-items:flex-start;margin-bottom:6px;}
+.dividend-chart-card .section-heading .helper-text{margin:4px 0 0;font-size:13px;}
+.chart-selection{display:block;background:var(--gold);color:#fff;border-radius:10px;padding:7px 9px;font-size:11px;line-height:1.3;text-align:center;min-width:72px;font-variant-numeric:tabular-nums;}
+.chart-selection strong{display:block;font-size:13px;margin-top:2px;}
+.dividend-chart-scroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--paper-line) transparent;overscroll-behavior-x:contain;}
+.dividend-bars{position:relative;display:grid;grid-template-columns:repeat(12,minmax(42px,1fr));gap:8px;min-width:592px;margin-top:12px;}
+.dividend-bar{display:flex;flex-direction:column;border:0;background:none;color:var(--ink);padding:0 0 5px;min-width:0;cursor:pointer;}
+.dividend-bar:focus-visible{outline-offset:-2px;}
+.bar-slot{position:relative;display:flex;align-items:flex-end;justify-content:center;width:100%;height:135px;border-bottom:1px solid var(--paper-line);}
+.bar-fill{display:block;width:100%;border-radius:5px 5px 0 0;background:#8BAB96;min-width:0;}
+.dividend-bar.selected .bar-fill{background:var(--gold);}
+.bar-month{display:block;font-size:12px;padding-top:7px;font-weight:500;}
+.dividend-bar.selected .bar-month{font-weight:700;color:#9C7325;}
+.zero-line{position:absolute;bottom:0;height:3px;border-radius:3px;width:80%;background:var(--paper-line);}
+.dividend-bar.future .zero-line{opacity:.5;}
+.chart-instruction{font-size:11px;text-align:center;margin:6px 0 0;}
+.income-comparison h2{margin-bottom:14px;}
+.comparison-values{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:center;}
+.comparison-values>div:first-child{border-right:1px solid var(--paper-line);padding-right:8px;}
+.comparison-values>div{min-width:0;}
+.comparison-values>div>span{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:5px;line-height:1.4;}
+.comparison-values strong{font-size:21px;letter-spacing:-.04em;overflow-wrap:anywhere;}
+.comparison-badge{border-radius:16px;padding:6px 9px;background:var(--gold);color:#fff;font-size:12px;font-weight:650;max-width:96px;text-align:center;line-height:1.3;}
+.comparison-badge.negative{background:#F9E6E3;color:#9C3832;}
+.income-comparison>.helper-text{font-size:12px;margin-bottom:0;}
+.report-validation{font-size:12px;}
+[data-theme="dark"] .bar-fill{background:#609477;}
+[data-theme="dark"] .comparison-badge.negative{background:#4D2C27;color:#F1B6A9;}
+[data-theme="dark"] .dividend-bar.selected .bar-month{color:#D9B563;}
+@media(max-width:360px){.analytics-toolbar h1{font-size:19px;}.period-picker select{font-size:12px;padding-left:8px;max-width:143px;}.analytics-shortcuts button{padding:11px 8px;gap:7px;}.analytics-shortcuts strong{font-size:12px;}.shortcut-icon,.shortcut-icon svg{width:20px;height:20px;flex-basis:20px;}.comparison-values{gap:7px;}.comparison-values strong{font-size:18px;}.comparison-badge{font-size:11px;padding:6px 7px;}.report-row-amount{font-size:14px;}}
