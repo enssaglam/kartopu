@@ -1,43 +1,51 @@
-const CACHE_NAME = 'kartopu-v5';
-const ASSETS = [
-  './',
-  './index.html',
-  './styles.css',
-  './app.js',
-  './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './logos/doas.png',
-  './logos/tuprs.png',
-  './logos/aksa.png',
-  './logos/schd.png',
-];
+const CACHE_NAME = 'kartopu-2026-12-01-fx-logos3';
+const CORE = ['./', './index.html', './styles.css', './app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const OPTIONAL = ['./logos/doas.png', './logos/tuprs.png', './logos/aksa.png', './logos/schd.png'];
+const ASSETS = new Set(CORE.concat(OPTIONAL).map(path => new URL(path, self.registration.scope).href));
 
-self.addEventListener('install', function(event) {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(function(cache) { return cache.addAll(ASSETS); })
-  );
-  self.skipWaiting();
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // Never seed a new version from the browser's old HTTP cache.
+    await cache.addAll(CORE.map(path => new Request(path, { cache: 'reload' })));
+    await Promise.allSettled(OPTIONAL.map(path => cache.add(new Request(path, { cache: 'reload' }))));
+    await self.skipWaiting();
+  })());
 });
 
-self.addEventListener('activate', function(event) {
-  event.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(keys.filter(function(k) { return k !== CACHE_NAME; }).map(function(k) { return caches.delete(k); }));
-    })
-  );
-  self.clients.claim();
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('kartopu-') && key !== CACHE_NAME).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('fetch', function(event) {
-  const url = event.request.url;
-  if (url.indexOf('frankfurter.app') !== -1 || url.indexOf('/api/quotes') !== -1 || url.indexOf('/.netlify/functions/') !== -1) {
-    event.respondWith(
-      fetch(event.request).catch(function() { return caches.match(event.request); })
-    );
-    return;
-  }
-  event.respondWith(
-    caches.match(event.request).then(function(cached) { return cached || fetch(event.request); })
-  );
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  // Prices, POSTs and third-party requests must never use saved market data.
+  if (request.method !== 'GET' || url.origin !== self.location.origin ||
+      url.pathname.includes('/api/') || url.pathname.includes('/.netlify/')) return;
+  if (request.mode !== 'navigate' && !ASSETS.has(url.href)) return;
+
+  // Fetch the current version online; retain the application shell offline.
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+      const response = await fetch(request, { cache: 'no-cache' });
+      if (response.ok && response.type === 'basic') await cache.put(request, response.clone());
+      if (response.ok) return response;
+      const cached = await cache.match(request);
+      return cached || response;
+    } catch (err) {
+      const cached = await cache.match(request) || (request.mode === 'navigate' ? await cache.match('./index.html') : null);
+      if (cached) return cached;
+      throw err;
+    }
+  })());
 });
