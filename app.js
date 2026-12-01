@@ -260,6 +260,8 @@ function avatarColor(symbol) {
 /* ---------------- Logos (falls back to colored initial when no logo exists) ---------------- */
 
 const LOGOS = {
+  'ISMEN': 'data:image/png;base64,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',
+  'JEPQ': 'data:image/webp;base64,UklGRqgXAABXRUJQVlA4WAoAAAAgAAAAVwIAVwIASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgguhUAAFCkAJ0BKlgCWAI+bTaaSSQjIqEhdHiYgA2JaW7hdrEbIN2IMy/Ib8fH/g5QA/5DeMc6m+j/rL/Zu1L/IdJf649reVv1T5m/xv7r/tf7p7cv3XvX4Av47/P/9H/Zd9ZAB+f/1//jf3rx2dSDwf7AH5h8cX6h7AH9D/tH7Lew39S+fT9F/1H7WfAt/Pv7r1lf3g9kkLIdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8TSs68KWVPYuXOj65Z2KYpItdj8w+O2WuvOONXAFa78QFRVgJl3GP0y/H3B/0wahmwTDrpql1U+KFmw7Sabm0ZKSK3mH/Pkr3771I2+4qGRTVaDVxZby591FVxbeu9I6M94wa/vfReu9lwZbTKT0/QDIYrgW/0zZdxZykIqw0LR1Bzz56CxKzeKXTkDQCyS4NCzU4GKoTdn1T/d0tFaMSQLpwRpmIUhR07/jU4+vQS4VOhueSN5y9QAsnEopUlz3/P+Gc1IQcMASpachiEwai1qk66GZiwBFj2v1P2jmsdMYMtqJyCwG/sDLUdYaL1cSzAvIZe5++BE2Bx8AsZ/9378T6wNW4RVcVJnOI+33M/ZLrZKQCgOla9D/GbBMxtS9gCk+QUvEkZS3XfOy+EcUt2KTPvLowWEbKQgiC5yjK1P6/jaDjJbYCo9bbEkw8jytnnckJKmUFiHYNCeDseOnzmzboyeeN5FF8z95aVHqYnEivWtpmLGCrY2JTKEJv0d9LmSRlpY30AXNIxg2B7Kol2lnvZPR2gmznPzoJ+XwV0MmFjwPwbxsp0PjvJVTPI3HdxST9fgpspjq6PvWx1J4YSPkdVP0rNmQExcPugjwsweTsQy+e+hwdyXpRCf2Gpj8cXT8oKvEXgZnmSi8TRKUhmphZHLJWLZpC2ShTTgaD3JuAOmVtj+td/fNDMWyARh6p1oZJzWcoKCrPc7GohzZYpu8JrM5upZJFuAi8VoBMcAhvuKpOQoMRvA+LCICHcMcA+PUR/shDboH4p/sOHw7rQSJBdvATYuhfAQNlsTYeM0whbB42MHFAixINtQfZFsreIG1X8XNLglheyDHxQs2HaapdVPihZq4gTeC/c2DAg3p8ULNh2mqXVT4oWbDtNVf1T4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVT4oWbDtNUuqnxQs2HaapdVPihZsO01S6qfFCzYdpql1U+KFmw7TVLqp8ULNh2mqXVJAAD+/5Sp+wsA5J/qwVeKIAAAAAAAAAAAAAAAAAAAAAAAAABb3dH0Y9xcqnFjMg4ijvp21oU/TV5mGlbzCt7TZH8qbpYGtFD4JNM09oiPbPmgI7Dkrz45baDxPsUYnHamKOO0lIDlJWXWojJNdu1WovkkaNq8eH3g/pRQJhFb0k5IMx0lfIYAhTT0Iivo/bXanNorCKDifKV01gxxS0D8eh72GrJ0ef/OABWZjiy72sKzHxrw/U/87D80fFlJ1Z1j7NUdANfwsXAEmKLjK4oPQsvqZ9w6MO1fQVVr1XvrBbW8gfxeifocQ8Ee9c5J8Go/fqjrS7Tzm2nBkNyg+Jvm76iY1Hv5N/0PFhmpWK1G2ss3c4dhTARkili1edruOYfplPAlzDU6YnJUo/SlPO8y82FssQnpKdZR1Fmyrzqb0IP/Qz5cIU3hfMq/8Mj/j/wK+7ZpPfgTgTiYBsbugDjDkgvY2AQxDhhAmgcksKahlyVCccy4Lb+F/e2lPNoMEJq8qQxPVIp6ZUBZ/A7WPxWh6aBRioCltPSVA53jwtymBgurJs7WCX0tA5LUwL0HOFC9A7/WPcFXpwyQyWH2XvEolx33R0o7d4wQnc3AsmiT0yun0p8MQ4ehMhY3WGlwlsZCPj92NtA7dC6kSwMWP4KhJMd5TqdWbiLsNlPwQ4XyAtTrIKTCzrXqw7D2tOJ59xkzEapdRMMjEqyIMSO46UibddVWwEjr3/xJoeUbdCBpxmalgHcrqzLJVoNSqIBWCSjoNxe+mRmb+HCX9P5t+PAcoClDpZVcqDCHiH47X/eo762iahbiJO1diDtlMVyyRyYFTCsyrR+648DVX5AYfw+Er4GsGJGohNiZ9/tHMroKdGBWlQu1b5EMC8yX/NhOOnGphSLdm53pSEtpxnv+34ANBNRN50tXJz4670lZAJFqY+MUBHn4v1dU0rlRaGuqVGMDBkCLA8DwRVieu+ElmUIvx+SrmvKABtdi/1I9nEIeVqMca8BseIxEWKI7d+WQaG1ipbkm7sWKZDZQzOy4Q3o3Sr6hK/4VG6rlv2Q5N38uNtcEByJxB2hf+BvH8uenqfEg0I86tuSn3WGfLgdjScKwyOqvlkRMf3Ja23pV5U84x+V920J+U942I9lTBbxR1+AEUxPbzzUI/qlO/GfjQRAf5evsauQiyVAcqfmzbPvdDpduhDNq8fnumfaoA9/KDoRY8SYe0H229DZLpGPysss+RJoSK4Mi5Gf2Dra4WvlEBCfnmso8MI8Dh/40qd/v98/rx8eDykqClPbuqlgbEgttnUspuixep15K4qucOTSRIrlfP/hvM5ntjUfvzP9dYMYSzJ9XyGiYGkdM2lQXaNhpLay9323/MBpwPhCA0b9YWYhGFeZxBGabmMjVD2IxxY1HiG0xF5tWdbWmDNrNqqKnuvPRPJmWvzYSZsbRmnhy8w9XqqyithTr65aufk1d4MNn34UJmNihMGJcmoD5GynhRpL48PVE3cYQbGWRzPhvvv8UEaw1fNuo64vnuXBGoOA7VgD89itLUp8zGpI1fX4P9o2ysAfv6moD0cozIrHacYKkN3uluYWWEm64LGQ/swXB4Cx29zAGA0+t6DsHjSJ6O3tid04qXzCEM9bE2lXPVdFDHEQWwLI+fiyyL2rlbNOZ0butdyAT3b60z77bTb2alTTQaYXYkDbo4En/bt0N1nI6ROd+IN3g2diAvp9eNysFc1U81gZyr8dQpQ1fwrxIn1RqwjZBrfxecldy/n3ZtYivAsrxFk6dFRC3AXC/suFFz2Fd1/Slngsy9ul7raPb2dz8D0mcMA3N6a9V1hECnp1o36xwFGRD0+goHXG8qvd4qn9m8ZtvcEv48Moebg6E4hyP/ap+w+YGwZjsBa24xKLGIo7luDPAkclA1qMEEB1+kB6HnUcaGcu+1MDfjGpr585l9VxHmTf8jZnexmOw/iSfqz+r5Jae4kJziOhp60NMSsql0hfT+GLhRZKmOfxcC8rKZQl0GhRxIS4hxPmWCfSs9KRp9KSu2ssaUt4R6GSfsDBLO0e/ccJWyv/q67IIeAMgeCFbrI1+rmn0DoobbYD9sXL5PUW1ancKXk/33DuqgwUiibh14byGP8sTTaCieaf5U2D7XJvDaH/R430Ql9X0XH8cbCNXQICc1pjILZ5ZAX+Q/XFSLuKkJ/jcT35n+9YKKgv8vP4xnMIF5nmr0vk8GkAoRkpih4KY/B/UyZchiQ2f8x70LbNW8IPjTsiXBpStZMql/ynY/XJciXvYHnxXYlWRwHXUQse355/xBuwQMH2oH9CpuHzqTgTiQrZXlle4zwbjhrcFmfdec5yt3Cz7VgqUjbpz5bS+xBwjlSNvH/4TzJQArVT6WsnaPnFYICVFjjxMb6VPjKNgdwKZ0ykXOC6WBE6eppwtcx/egdK/9ugpqkRxTX4cdLq11Lekw4P2dKwYl6TrRkchway0SoPXmhPv5x4N5pEzP01AXPjvQRGDYksk1TApD+GvdlJ7gNvHHdfTzJNhzroFuxX78/jHRX2dxOGbdNIj5tdWWhkgMQ5bR/HG1qxvS2M502EzvO9kgcXZYP0RPkshK/p/99xcihQDAbK7LrP4ZCA+S8qv83thWJioqA2TGOSv4k/qsIbkT81KVq0CWo5ZLdIopalnz+9LG+bsBvXqno4pp0vTeqr3SSUopTA80K9hwFjlRmp+5UvAOATFSoRZQu+OFblzmRf+XgxZeXZZBDi8pBWpozLKo+HHm2t9vyNhToe6JG/MamKJsLCIYl0B/7klgowrnMzQv5IfqRLXzsqGOQ5ExQulIZgZDAmknR8uUL1/1u9pIataTJsl4hg8ZEIAW4g3d+MQUEwAmdkYBE2IO+1aMhjcPi+mGDcci9LGeLqyLtKhs97HkFeqRyQQGwZ3ozKRNjtRHUgGUlquz+GUK5LAlNbxOje/YdijpnmGDQ+7WaUZR8h0OdFVPknfbSjxt8+gJfrPJ4YJK69lk4Y+RALHQSPI7BWRMYRYmkwMqNkrHsr8hj39+pekb4UzGIco9XknZTDnpzGx9mSETWGGxymofrNd+I+r2R95vvKfpygL1AIWkpYJbTYon93e0eFridQ+FzzDsP0/vGGtkCyq8a/wUHFZQ+nGFCGOQzEgjHIMCqv7Q0XnYpEbqyX0X1+sSvw2MKbu8cwVLbtRc9mHP7bUojy6gwdgtAQWAgk522qoFexyl+jgwbODl2Thlj35sC719r1IEMTrZzis3XfoyoTc916UkNYV8smfxo4zmfclj91i9TX82whPI0ABswqTIJFq5cwylAA7pljvMpvKd8zzECN4387MsVWgfNW1TxOl+1ototOWIqqDQg2rgoHBdL9YUG+AqJTT4rtyMv35j4gG+PgUMw3kfqwYrid83lZUX/RsL22gAszxqbHHBXKtrM4Sh/xZ1cey0dC4+8IPynW5MN2mxU6QFVayNMA83xmtIYDUJsp86z94mCpGYjbWyYj3TSrloIv7NinkO0eV9cJ2eO0TxanXKS2zJ/FuJniUUhiPPhe7N4kSDIh7GDI9lHHG3HZh8NXJeNPdHT1V2taPv28/6IYmk9xBWn5+Ajx2BN1a4lWJgfhoe/lRD6HfOCVkbC4bgEf8PMd46brV+4qKO3aYBYMbOFM0XfdZFLlrXLCjJp99CnSbvFhy/gZrBavEt6k0YTYFGifYVwvgICteNzGbXoW3zQ7GqsvXLq+f0qJDveeDdwuIrDCSB19Z/PsEokbgxnvZHuIMU+sLi9RHQEOwhQZIl3x7O/maTMTtSFlQgVvY4pGln61/jWozCP+o1Wz/30K+874MiOhJhDAYj/jDyNR+xsC1iA21ymXlNkmExped9un/2oAb42BqMuIIYIB4/AiSlJn1Fy+7A1zs+mET1YYmtKMvoE5RLUJ6xVWPQx6hh9dF8zkZDuw0gXmKelN7XUcr7YNpXizJCB/pKpjkJ+WKReFOtKlIi+TPE/k041nT2yLzYx6cCSQ46kHJKus7zhEZbCOZGB5qBgldhxWqpohGVA1qFEPoJa5uPu/y//PU/8eyo+sNl19sgAxbOw3zf6fc/2M0d2t0aBEgr7h58FXlSbp9dL3VLwd4Z673rtSHHaFGYCKyFxCcVE9EKBCIBqmakdHupXu+rFFv6J45/S6UfZLXw/hVZrc32hU14ao3KTU5qP3B4ItwORSakaWVe31MvLjsiEvc2Hun1pdH/ChW3lMMzJfcKT/sRnDxr6RMv7l5L+c5nRm7iBcNTNorgpE57YnI1CpCTcuQRtASIIQqL74iDsQg8M5T2ZLR1ExHG91UwDrxZkoPg7wByry4XdJ0K2mLARAnBIn0G41lxsNWfKj9XNP9C18owRMfQPMxh+wro5HkR4tA/GHgn17CW0QaCvTv8Yk0le4MgKsm+fkbK7nVjCahYYHEddOlsQA9M5p49giNyTiDc1q2IboC9k/m1+jI4Xq4ZZcaz5g+I3tSbYc3ZQ3h3XcxcjHo85leDfcrn5eK45nRcNoprCEXChZGv142hivVmioTFF3em75SxWwupRo0XnoZOn9looKjGVDq3KS2SUefsHEo/A6SYtTSvmlvs9TC3I6t4CJrTwr52pr6zvsrR/x4jCtHzFTM5I8ajvGIoL/HhzX9/eukQMfgvESxfTA3ixvSfSFjUu/KqyPZXLzfsfdqVue2pVpZlxfy3BV/WYWh9D2nXxXfFh4BZ5hWJ9h4PG3/EcVXjCxjPd7CIJ/4DnpShVu5/XuMbTPTmmNaw4CAc6552dGCAgfvZ9n+V2eXz9Jf1lmllwB20FjdeD0ddxdh7bTCPUkm2FI67wb5iv+LryWbTTjDZY78lCeFQ+oBXnrhO4xgDfLIjer5+D+ol/RS1izAddsaiwEq4dBAMSkB6y0OYPTztVS2NX6mRhmLWRzm2xi7D9mo0gCGMyraSamZsKDd2SQdsyW1IqFL4cGBa5sBnsI7fTZuPjh2pG3rDLtxZm4sWL4u8P01yKz/wxJwNSQNAxx1e/szsXRKJQrrwt06I/W5DziGZhE4hkqaiElAgqltbkfssUMNhklJQ5LUu2ZCSHj20Gje3tVkN58BHvMYH44rAyisIN5rQr0MGNwUjpGzho7MaCqYt6RIRQI4mtxOEKbX9WpnnlBu9kt5Y29Sgia69xs9mh0fGknLVj4zKj9WdGIpPLgB6srz7orSAj7V3sF5qNdGQcPBv76b2dglW4YW7JBxoBMhaCwHfdkWkEvXzeNI+LH4MynoNP4v0EdIRXjyd9BPVPlBLwgTQb1SXrsRvn0AtztdsB7E+5zFzG2VcW2Nju/UKylP/qvPKPqCkgAJEugKf76u4QgAd73+YOgmxwQ2zUrbA297tF5ZN3p5NArEnWpsOxOclEZ661m2EUqbl+SgThgF02KMdymkBMbgJ4KIhlEfKsn3uz9kJkqf8bGWz2ckLdL7TgFcx4a0uJp8pmD7ywvaaQMxeURdbJpwWmvOnjzIsn2jveHm/usz0u4S3Dm4F0pzXDoJ7WqR3fwzSHA/AGAnvSXie4OVmrVghYRwqncViqodkgrCRiKACIVdHDZKNPWDzlxGIhCy1frgSqmZCXSnzG0VRZdHygcArF/CQw7FAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',
   'DOAS': 'logos/doas.png',
   'TUPRS': 'logos/tuprs.png',
   'AKSA': 'logos/aksa.png',
@@ -280,16 +282,16 @@ function fetchJsonWithTimeout(url, options, timeoutMs) {
   return fetch(url, Object.assign({}, options || {}, { signal: controller.signal }))
     .then(function(res) {
       if (res.status === 401 || res.status === 403) {
-        throw new Error('Erişim reddedildi (' + res.status + '). Netlify hesabınızla bu siteye giriş yapıp yeniden deneyin.');
+        throw new Error('Fiyat servisine erişilemiyor (' + res.status + '). Yayın erişim ayarlarını kontrol edin.');
       }
       if (res.status === 404) {
-        const err = new Error('Fiyat servisi bulunamadı (404). Netlify yayınındaki functions ve yönlendirme ayarlarını kontrol edin.');
+        const err = new Error('Fiyat servisi bulunamadı (404). Uygulamanın sunucu fonksiyonlarıyla birlikte yayınlanması gerekiyor.');
         err.status = 404;
         throw err;
       }
       if (!res.ok) throw new Error('Servis HTTP ' + res.status + ' hatası verdi. Bir süre sonra yeniden deneyin.');
       return res.json().catch(function() {
-        throw new Error('Servis fiyat verisi yerine beklenmeyen bir yanıt gönderdi. Netlify girişini ve yayın ayarlarını kontrol edin.');
+        throw new Error('Fiyat servisi geçerli veri göndermedi. Yayın ayarlarını kontrol edin.');
       });
     }).catch(function(err) {
       if (err.name === 'AbortError') throw new Error('İstek zaman aşımına uğradı. Bağlantınızı kontrol edip yeniden deneyin.');
@@ -298,18 +300,22 @@ function fetchJsonWithTimeout(url, options, timeoutMs) {
 }
 
 function fetchLiveFX() {
-  return fetchJsonWithTimeout('https://api.frankfurter.app/latest?from=USD&to=TRY', {}, 10000)
-    .then(function(res) {
-      return res;
-    })
-    .then(function(data) {
-      const rate = data.rates && data.rates.TRY;
-      if (!rate) throw new Error('No rate in response');
-      state.settings.usdTryRate = rate;
-      state.settings.fxUpdated = new Date().toISOString();
-      saveState();
-      return rate;
+  // TRY=X quotes are TRY per one USD; use our working same-origin price service.
+  return fetchMarketQuotes([{ symbol: 'TRY=X', market: 'GLOBAL' }]).then(function(payload) {
+    const quote = payload.quotes.find(function(q) {
+      return q.symbol === 'TRY=X' && q.market === 'GLOBAL' && q.currency === 'TRY';
     });
+    const rate = quote && Number(quote.price);
+    if (!Number.isFinite(rate) || rate <= 0) {
+      throw new Error('USD/TRY kuru alınamadı. Önceki kur korunuyor.');
+    }
+    state.settings.usdTryRate = rate;
+    state.settings.fxUpdated = new Date().toISOString();
+    state.settings.fxQuoteTime = quote.updatedAt || null;
+    state.settings.fxSource = quote.source || 'Piyasa verisi';
+    saveState();
+    return rate;
+  });
 }
 
 /* ---------------- Market prices ---------------- */
@@ -335,16 +341,19 @@ function priceStatusText() {
 
 function fetchPortfolioQuotes() {
   if (!state.holdings.length) return Promise.resolve({ quotes: [], errors: [] });
-  const positions = state.holdings.map(function(h) {
+  return fetchMarketQuotes(state.holdings.map(function(h) {
     return { symbol: h.symbol, market: h.market };
-  });
+  }));
+}
+
+function fetchMarketQuotes(positions) {
   const request = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ positions: positions }),
     cache: 'no-store',
   };
-  return fetchJsonWithTimeout('/api/quotes', request).catch(function(err) {
+  return fetchJsonWithTimeout(new URL('api/quotes', document.baseURI).href, request).catch(function(err) {
     if (err.status !== 404) throw err;
     return fetchJsonWithTimeout('/.netlify/functions/quotes', request);
   }).then(function(payload) {
@@ -363,7 +372,8 @@ function marketRefreshSummary(result) {
     }).join(' / ');
     if (result.errors.length > 3) message += ' (ve ' + (result.errors.length - 3) + ' diğer sembol)';
   }
-  if (result.fxError) message += ' Döviz kuru güncellenemedi; önceki kur kullanılıyor.';
+  if (result.fx !== null && result.fx !== undefined) message += ' Güncel kur: 1 USD = ' + Number(result.fx).toFixed(4) + ' TL.';
+  if (result.fxError) message += ' Döviz kuru güncellenemedi; hesaplamalarda önceki kur kullanılıyor.';
   return message;
 }
 
@@ -371,10 +381,11 @@ function applyQuotes(payload) {
   const quotes = (payload && payload.quotes) || [];
   let updated = 0;
   quotes.forEach(function(q) {
-    const h = state.holdings.find(function(x) {
-      return x.symbol === q.symbol && x.market === q.market;
+    const matches = state.holdings.filter(function(x) {
+      return x.symbol.toUpperCase() === q.symbol.toUpperCase() && x.market === q.market;
     });
-    if (!h || q.price === null || q.price === undefined || !isFinite(Number(q.price)) || Number(q.price) <= 0) return;
+    if (!matches.length || q.price === null || q.price === undefined || !isFinite(Number(q.price)) || Number(q.price) <= 0) return;
+    matches.forEach(function(h) {
     h.currentPrice = Number(q.price);
     h.previousClose = (q.previousClose !== null && q.previousClose !== undefined && isFinite(Number(q.previousClose))) ? Number(q.previousClose) : null;
     h.priceUpdatedAt = q.updatedAt || new Date().toISOString();
@@ -382,6 +393,7 @@ function applyQuotes(payload) {
     h.priceAuto = true;
     if (q.currency && (q.currency === 'TRY' || q.currency === 'USD')) h.currency = q.currency;
     updated++;
+    });
   });
   if (updated > 0) state.settings.pricesUpdated = new Date().toISOString();
   saveState();
@@ -392,10 +404,9 @@ function refreshAllMarketData(options) {
   options = options || {};
   if (priceRefreshInFlight) return Promise.reject(new Error('Fiyat güncellemesi zaten devam ediyor.'));
   priceRefreshInFlight = true;
-  const needsFx = state.holdings.some(function(h) { return h.currency === 'USD' || h.market === 'GLOBAL'; });
   const quotePromise = fetchPortfolioQuotes();
   let fxError = null;
-  const fxPromise = needsFx ? fetchLiveFX().catch(function(err){ fxError = err.message; return null; }) : Promise.resolve(null);
+  const fxPromise = fetchLiveFX().catch(function(err){ fxError = err.message; return null; });
   return Promise.all([quotePromise, fxPromise]).then(function(results) {
     const payload = results[0] || {};
     const updated = applyQuotes(payload);
@@ -406,12 +417,12 @@ function refreshAllMarketData(options) {
 }
 
 function maybeAutoRefreshPrices() {
-  if (!state.settings.autoPriceRefresh || !state.holdings.length || !navigator.onLine) return;
+  if (!state.settings.autoPriceRefresh || !state.holdings.length || !navigator.onLine || priceRefreshInFlight) return;
   const minutes = Number(state.settings.priceRefreshMinutes) || 15;
   const hasMissingPrice = state.holdings.some(function(h) { return h.currentPrice === null || h.currentPrice === undefined || h.currentPrice === ''; });
   if (!hasMissingPrice && marketDataAgeMinutes() < minutes) return;
   refreshAllMarketData().then(function(result) {
-    if (result.updated > 0) render();
+    if (result.updated > 0 || result.fx !== null) render();
   }).catch(function(err) {
     console.warn('Automatic market refresh failed:', err);
   });
@@ -1032,7 +1043,7 @@ function openHoldingForm(existing) {
       </div>
       <div class="field">
         <label>Sembol</label>
-        <input type="text" id="f-symbol" placeholder="Örn. THYAO, SCHD" value="${h.symbol}" style="text-transform:uppercase;">
+        <input type="text" id="f-symbol" placeholder="Örn. THYAO, SCHD, JEPQ" value="${h.symbol}" style="text-transform:uppercase;">
       </div>
       <div class="field-row">
         <div class="field">
@@ -1184,7 +1195,7 @@ function openDividendForm(existing) {
       </div>
       <div class="field">
         <label>Sembol</label>
-        <input type="text" id="f-symbol" placeholder="Örn. THYAO, SCHD" value="${d.symbol}" style="text-transform:uppercase;">
+        <input type="text" id="f-symbol" placeholder="Örn. THYAO, SCHD, JEPQ" value="${d.symbol}" style="text-transform:uppercase;">
       </div>
       <div class="field">
         <label>Ödeme Tarihi</label>
@@ -1501,10 +1512,28 @@ function attachSnowballHandlers() {
 
 /* ---------------- Settings ---------------- */
 
+function phoneInstallHelp() {
+  if (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) {
+    return 'Kartopu ana ekran uygulaması olarak çalışıyor.';
+  }
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    return 'Safari’de bu adresi aç. Paylaş menüsünden “Ana Ekrana Ekle”yi seç; görünüyorsa “Web Uygulaması Olarak Aç”ı etkinleştir. Sonra Kartopu simgesinden aç.';
+  }
+  return 'Tarayıcı menüsünden “Uygulamayı yükle” veya “Ana ekrana ekle”yi seç.';
+}
+
+
 function renderSettings() {
   const s = state.settings;
   const fxDate = s.fxUpdated ? new Date(s.fxUpdated).toLocaleString('tr-TR') : 'hiç güncellenmedi';
   return `
+    <div class="card">
+      <div class="card-title">Telefon Uygulaması</div>
+      <p class="helper-text">${phoneInstallHelp()}</p>
+      <p class="helper-text">Sürüm: 2026.12.01.3 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
+      <button class="btn btn-ghost" id="check-app-update" style="width:100%;">Uygulamayı Güncelle</button>
+      <p class="helper-text" id="app-update-status" role="status"></p>
+    </div>
     <div class="card">
       <div class="card-title">Görünüm</div>
       <div class="switch-row">
@@ -1540,7 +1569,8 @@ function renderSettings() {
       <div class="field">
         <label>Güncel Kur</label>
         <input type="number" step="any" id="set-fx" class="mono" value="${s.usdTryRate}">
-        <p class="helper-text">Son güncelleme: ${fxDate}</p>
+        <p class="helper-text">Son kur çekimi: ${fxDate}</p>
+        <p class="helper-text">“Fiyatları Güncelle” dolar kurunu da yeniler. Hesaplamalar bu kurla yapılır. Piyasa verileri gecikmeli olabilir.</p>
       </div>
       <button class="btn btn-gold" id="fx-fetch" style="width:100%;">Canlı Kuru Çek</button>
       <p class="helper-text" id="fx-status"></p>
@@ -1589,6 +1619,33 @@ function renderSettings() {
 }
 
 function attachSettingsHandlers() {
+  document.getElementById('check-app-update').addEventListener('click', async function() {
+    const button = this;
+    const status = document.getElementById('app-update-status');
+    if (!navigator.onLine) { status.textContent = 'Güncellemek için internete bağlan.'; return; }
+    button.disabled = true;
+    status.textContent = 'Yeni sürüm kontrol ediliyor…';
+    try {
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (registration) {
+          await registration.update();
+          const worker = registration.installing || registration.waiting;
+          if (worker && worker.state !== 'activated') {
+            await new Promise(function(resolve, reject) {
+              const timer = setTimeout(function() { reject(new Error('Güncelleme tamamlanamadı. Yeniden dene.')); }, 15000);
+              worker.addEventListener('statechange', function() {
+                if (worker.state === 'activated') { clearTimeout(timer); resolve(); }
+                if (worker.state === 'redundant') { clearTimeout(timer); reject(new Error('Güncelleme indirilemedi. Yeniden dene.')); }
+              });
+              worker.postMessage({ type: 'SKIP_WAITING' });
+            });
+          }
+        }
+      }
+      window.location.reload();
+    } catch (err) { status.textContent = err.message; button.disabled = false; }
+  });
   document.getElementById('theme-toggle').addEventListener('click', function() {
     state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
     saveState();
@@ -1642,10 +1699,10 @@ function attachSettingsHandlers() {
     const status = document.getElementById('fx-status');
     status.textContent = 'Çekiliyor...';
     fetchLiveFX().then(function(rate) {
-      status.textContent = 'Güncellendi: $1 = ₺' + rate.toFixed(4);
       render();
-    }).catch(function() {
-      status.textContent = 'Çekilemedi — internet bağlantını kontrol et, kuru elle de girebilirsin.';
+      document.getElementById('fx-status').textContent = 'Güncellendi: 1 USD = ' + rate.toFixed(4) + ' TL.';
+    }).catch(function(err) {
+      status.textContent = 'Kur güncellenemedi; önceki kur kullanılıyor. ' + err.message;
     });
   });
 
@@ -1694,7 +1751,9 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('./sw.js').catch(function(e) { console.warn('SW register failed', e); });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(registration) {
+      return registration.update();
+    }).catch(function(e) { console.warn('SW update failed', e); });
     setTimeout(maybeAutoRefreshPrices, 350);
   });
 } else {
@@ -1705,3 +1764,8 @@ window.addEventListener('online', function() { setTimeout(maybeAutoRefreshPrices
 document.addEventListener('visibilitychange', function() {
   if (document.visibilityState === 'visible') setTimeout(maybeAutoRefreshPrices, 200);
 });
+
+// Refresh while the app stays open, as well as when it resumes.
+setInterval(function() {
+  if (document.visibilityState === 'visible') maybeAutoRefreshPrices();
+}, 60000);
