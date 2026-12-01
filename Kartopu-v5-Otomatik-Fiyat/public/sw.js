@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kartopu-2026-12-01-fx-logos3';
+const CACHE_NAME = 'kartopu-2026-12-01-reminders4';
 const CORE = ['./', './index.html', './styles.css', './app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const OPTIONAL = ['./logos/doas.png', './logos/tuprs.png', './logos/aksa.png', './logos/schd.png'];
 const ASSETS = new Set(CORE.concat(OPTIONAL).map(path => new URL(path, self.registration.scope).href));
@@ -47,5 +47,36 @@ self.addEventListener('fetch', event => {
       if (cached) return cached;
       throw err;
     }
+  })());
+});
+
+
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) {}
+  event.waitUntil(self.registration.showNotification(
+    typeof data.title === 'string' ? data.title.slice(0, 120) : 'Kartopu temettü hatırlatması',
+    {
+      body: typeof data.body === 'string' ? data.body.slice(0, 400) : 'Temettü takvimini kontrol edebilirsin.',
+      icon: new URL('icons/icon-192.png', self.registration.scope).href,
+      tag: typeof data.tag === 'string' ? data.tag.slice(0, 120) : 'kartopu-reminder',
+      data: { url: new URL('index.html?tab=calendar', self.registration.scope).href },
+    }
+  ));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  // Always navigate within this application, never to a payload-supplied URL.
+  const target = new URL('index.html?tab=calendar', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+        await client.navigate(target);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target);
   })());
 });

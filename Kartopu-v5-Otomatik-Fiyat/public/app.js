@@ -428,6 +428,170 @@ function maybeAutoRefreshPrices() {
   });
 }
 
+/* ---------------- Declared ETF payments and device notifications ---------------- */
+
+const REMINDER_STORAGE_KEY = 'kartopu_push_v1';
+function loadReminderPrefs() {
+  try { return Object.assign({ enabled: false, symbols: ['JEPQ', 'SCHD'], token: null, subscription: null }, JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) || '{}')); }
+  catch (_) { return { enabled: false, symbols: ['JEPQ', 'SCHD'], token: null, subscription: null }; }
+}
+let reminderPrefs = loadReminderPrefs();
+let reminderDraftSymbols = reminderPrefs.symbols.slice();
+let etfCalendar = { funds: [], today: null, loadedAt: 0, attemptedAt: 0, loading: false, error: false };
+function saveReminderPrefs() { localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(reminderPrefs)); }
+function escapeReminderText(value) {
+  return String(value || '').replace(/[&<>"']/g, function(ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; });
+}
+function pushUnavailableReason() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches)) return 'Bildirim için Kartopu’yu Safari’den Ana Ekrana Ekle ve simgesinden aç.';
+  if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'Bu tarayıcıda bildirim desteği yok. iPhone’da iOS 16.4 veya daha yeni bir sürüm ve ana ekran uygulaması gerekir.';
+  if (Notification.permission === 'denied') return 'Bildirim izni kapalı. iPhone Ayarlar > Bildirimler > Kartopu bölümünden izin verip yeniden aç.';
+  return '';
+}
+async function reminderRequest(name, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(function() { controller.abort(); }, 20000);
+  try {
+    const response = await fetch('/.netlify/functions/' + name, Object.assign({ cache: 'no-store' }, options || {}, { signal: controller.signal }));
+    let data;
+    try { data = await response.json(); } catch (_) { throw new Error('Bildirim servisi geçerli yanıt vermedi.'); }
+    if (!response.ok) throw new Error(data.error || 'Bildirim servisi hatası (' + response.status + ').');
+    return data;
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Bildirim isteği zaman aşımına uğradı. Yeniden dene.');
+    throw err;
+  } finally { clearTimeout(timer); }
+}
+async function refreshEtfCalendar(force) {
+  if (etfCalendar.loading || (!force && Date.now() - etfCalendar.attemptedAt < 60000)) return;
+  if (!force && etfCalendar.loadedAt && Date.now() - etfCalendar.loadedAt < 3600000) return;
+  etfCalendar.loading = true;
+  etfCalendar.attemptedAt = Date.now();
+  try {
+    const data = await reminderRequest('dividend-calendar');
+    if (!Array.isArray(data.funds) || !/^\d{4}-\d{2}-\d{2}$/.test(data.today || '')) throw new Error('Takvim yanıtı geçersiz.');
+    etfCalendar = { funds: data.funds, today: data.today, loadedAt: Date.now(), attemptedAt: Date.now(), loading: false, error: false };
+  } catch (_) { etfCalendar.loading = false; etfCalendar.error = true; }
+  if (state.activeTab === 'calendar' || state.activeTab === 'settings') render();
+}
+function renderEtfReminderCard() {
+  const reason = pushUnavailableReason();
+  const enabled = reminderPrefs.enabled && !reason;
+  const rows = ['JEPQ', 'SCHD'].map(function(symbol) {
+    const fund = etfCalendar.funds.find(function(f) { return f.symbol === symbol; });
+    const events = fund && Array.isArray(fund.events) ? fund.events : [];
+    const next = events.filter(function(event) { return event.paymentDate >= etfCalendar.today; }).sort(function(a,b) { return a.paymentDate.localeCompare(b.paymentDate); })[0];
+    const status = next ? (next.paymentDate === etfCalendar.today ? 'Bugün ödeme günü' : 'Sonraki ödeme: ' + fmtDate(next.paymentDate)) : (fund ? 'Kaynakta yaklaşan ödeme tarihi bulunmuyor.' : 'Ödeme takvimi bekleniyor.');
+    return `<div class="switch-row" style="gap:12px; align-items:center;">
+      ${avatarHtml(symbol)}
+      <div style="flex:1; min-width:0;">
+        <strong>${symbol}</strong>
+        <div class="helper-text" style="margin:4px 0;">${escapeReminderText(status)}</div>
+        ${next ? '<div class="helper-text" style="margin:3px 0;">Temettü ayrılma tarihi: ' + escapeReminderText(fmtDate(next.exDate)) + '</div><div class="helper-text" style="margin:3px 0;">' + escapeReminderText(next.source) + (next.scheduled ? ' · İlan edilen takvim; değişebilir.' : ' · Açıklanan ödeme.') + '</div>' : ''}
+        ${fund && fund.checkedAt ? '<div class="helper-text" style="margin:3px 0;">Nasdaq · ' + (fund.stale ? 'Son alınan kayıt · ' : 'Kontrol: ') + escapeReminderText(new Date(fund.checkedAt).toLocaleString('tr-TR')) + '</div>' : ''}
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;font-size:14px;">
+        <input type="checkbox" data-reminder-etf="${symbol}" ${reminderDraftSymbols.includes(symbol) ? 'checked' : ''} style="width:20px;height:20px;"> Hatırlat
+      </label>
+    </div>`;
+  }).join('');
+  return `<div class="card" id="etf-reminders">
+    <div class="card-title">ETF Temettü Hatırlatmaları</div>
+    <p class="helper-text">JEPQ ve SCHD’nin açıklanan ödeme günlerinde Türkiye saatiyle 10.00’da hatırlatma. Hesabına geçiş zamanı aracı kurumuna göre değişebilir.</p>
+    ${rows}
+    <p class="helper-text">${enabled ? 'Bu cihaz için bildirimler açık. Değiştirdiğin ETF seçimlerini aşağıdan kaydet.' : escapeReminderText(reason || 'Bildirimler bu cihaz için kapalı.')}</p>
+    <button class="btn btn-gold" id="enable-etf-push" style="width:100%;margin-bottom:8px;" ${reason ? 'disabled' : ''}>${enabled ? 'Tercihleri Kaydet' : 'Bildirimleri Etkinleştir'}</button>
+    ${enabled ? '<button class="btn btn-ghost" id="test-etf-push" style="width:100%;margin-bottom:8px;">Test Bildirimi Gönder</button>' : ''}
+    ${reminderPrefs.enabled ? '<button class="btn btn-ghost" id="disable-etf-push" style="width:100%;margin-bottom:8px;">Bu Cihazda Bildirimleri Kapat</button>' : ''}
+    <button class="btn btn-ghost" id="refresh-etf-calendar" style="width:100%;">Ödeme Takvimini Yenile</button>
+    <p class="helper-text" id="etf-push-status" role="status" aria-live="polite">${etfCalendar.error ? 'Takvim alınamadı. Son kontrolü görmeden yeni tarihin kesinleştiğini varsayma; internet bağlantısını ve yayını kontrol et.' : ''}</p>
+    <p class="helper-text">Bildirim açıldığında yalnızca cihazın bildirim aboneliği ve ETF seçimlerin kaydedilir. Portföy adedin, maliyetin ve bakiyen gönderilmez. Bildirimler bu cihaz içindir.</p>
+  </div>`;
+}
+function reminderStatus(message) {
+  const el = document.getElementById('etf-push-status');
+  if (el) el.textContent = message;
+}
+function publicKeyBytes(value) {
+  const raw = atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4));
+  return Uint8Array.from(raw, function(c) { return c.charCodeAt(0); });
+}
+function attachEtfReminderHandlers() {
+  const enable = document.getElementById('enable-etf-push');
+  if (!enable) return;
+  document.querySelectorAll('[data-reminder-etf]').forEach(function(input) {
+    input.addEventListener('change', function() {
+      reminderDraftSymbols = Array.from(document.querySelectorAll('[data-reminder-etf]:checked')).map(function(el) { return el.dataset.reminderEtf; });
+    });
+  });
+  enable.addEventListener('click', async function() {
+    const symbols = Array.from(document.querySelectorAll('[data-reminder-etf]:checked')).map(function(el) { return el.dataset.reminderEtf; });
+    if (!symbols.length) { reminderStatus('En az bir ETF seç.'); return; }
+    if (!navigator.onLine) { reminderStatus('Bildirimleri açmak için internete bağlan.'); return; }
+    enable.disabled = true;
+    reminderStatus('Bildirim izni ve cihaz kaydı kontrol ediliyor…');
+    let created = false;
+    let subscription;
+    try {
+      // iOS requires the permission prompt directly within this user gesture.
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Bildirim izni verilmedi. İstediğinde yeniden deneyebilirsin.');
+      const registration = await navigator.serviceWorker.ready;
+      const config = await reminderRequest('push-subscription');
+      subscription = await registration.pushManager.getSubscription();
+      if (!subscription) { subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKeyBytes(config.publicKey) }); created = true; }
+      const saved = await reminderRequest('push-subscription', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: subscription.toJSON(), symbols: symbols, token: reminderPrefs.token }),
+      });
+      if (!saved.ok || !saved.token) throw new Error('Cihaz kaydı tamamlanamadı. Yeniden dene.');
+      reminderPrefs = { enabled: true, symbols: saved.symbols, token: saved.token, subscription: subscription.toJSON() };
+      reminderDraftSymbols = saved.symbols.slice();
+      saveReminderPrefs();
+      render();
+      reminderStatus('Bildirimler açıldı. Şimdi test bildirimi gönderebilirsin.');
+    } catch (err) {
+      if (created && subscription) await subscription.unsubscribe().catch(function() {});
+      enable.disabled = false;
+      reminderStatus('Bildirim açılmadı: ' + err.message);
+    }
+  });
+  const disable = document.getElementById('disable-etf-push');
+  if (disable) disable.addEventListener('click', async function() {
+    disable.disabled = true;
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const subscription = registration ? await registration.pushManager.getSubscription() : null;
+      const value = subscription ? subscription.toJSON() : reminderPrefs.subscription;
+      let serverRemoved = true;
+      if (value) {
+        try { await reminderRequest('push-subscription', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: value, token: reminderPrefs.token }) }); }
+        catch (_) { serverRemoved = false; }
+      }
+      if (subscription) await subscription.unsubscribe();
+      reminderPrefs = { enabled: false, symbols: reminderPrefs.symbols, token: null, subscription: null };
+      saveReminderPrefs(); render();
+      reminderStatus(serverRemoved ? 'Bu cihaz için bildirimler kapatıldı.' : 'Cihazın bildirim aboneliği kapatıldı. Sunucudaki eski kayıt erişilemez olduğunda temizlenecek.');
+    } catch (err) { disable.disabled = false; reminderStatus('Bildirimler kapatılamadı: ' + err.message); }
+  });
+  const test = document.getElementById('test-etf-push');
+  if (test) test.addEventListener('click', async function() {
+    test.disabled = true;
+    try {
+      const result = await reminderRequest('push-subscription', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'test', subscription: reminderPrefs.subscription, token: reminderPrefs.token }) });
+      if (!result.ok) throw new Error('Test gönderilemedi.');
+      reminderStatus('Test bildirimi gönderildi. Bildirim Merkezi’ni kontrol et.');
+    } catch (err) { reminderStatus('Test gönderilemedi: ' + err.message); }
+    finally { test.disabled = false; }
+  });
+  document.getElementById('refresh-etf-calendar').addEventListener('click', function() {
+    this.disabled = true; reminderStatus('Ödeme takvimi kontrol ediliyor…'); refreshEtfCalendar(true);
+  });
+  refreshEtfCalendar(false);
+}
+
+
 /* ============================================================
    RENDERING
    ============================================================ */
@@ -453,13 +617,14 @@ function render() {
   if (state.activeTab === 'dashboard') screen.innerHTML = renderDashboard();
   else if (state.activeTab === 'holdings') screen.innerHTML = renderHoldings();
   else if (state.activeTab === 'dividends') screen.innerHTML = renderDividends();
-  else if (state.activeTab === 'calendar') screen.innerHTML = renderCalendar();
+  else if (state.activeTab === 'calendar') screen.innerHTML = renderEtfReminderCard() + renderCalendar();
   else if (state.activeTab === 'snowball') screen.innerHTML = renderSnowball();
   else if (state.activeTab === 'settings') screen.innerHTML = renderSettings();
 
   attachGlobalHandlers();
   if (state.activeTab === 'snowball') attachSnowballHandlers();
   if (state.activeTab === 'settings') attachSettingsHandlers();
+  if (state.activeTab === 'calendar' || state.activeTab === 'settings') attachEtfReminderHandlers();
 }
 
 function renderTopbar() {
@@ -1527,10 +1692,11 @@ function renderSettings() {
   const s = state.settings;
   const fxDate = s.fxUpdated ? new Date(s.fxUpdated).toLocaleString('tr-TR') : 'hiç güncellenmedi';
   return `
+    ${renderEtfReminderCard()}
     <div class="card">
       <div class="card-title">Telefon Uygulaması</div>
       <p class="helper-text">${phoneInstallHelp()}</p>
-      <p class="helper-text">Sürüm: 2026.12.01.3 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
+      <p class="helper-text">Sürüm: 2026.12.01.4 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
       <button class="btn btn-ghost" id="check-app-update" style="width:100%;">Uygulamayı Güncelle</button>
       <p class="helper-text" id="app-update-status" role="status"></p>
     </div>
@@ -1747,6 +1913,7 @@ function attachSettingsHandlers() {
 
 /* ---------------- Boot ---------------- */
 
+if (new URL(window.location.href).searchParams.get('tab') === 'calendar') state.activeTab = 'calendar';
 render();
 
 if ('serviceWorker' in navigator) {

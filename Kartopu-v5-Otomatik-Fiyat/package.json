@@ -1,0 +1,13 @@
+{
+  "name": "kartopu",
+  "version": "6.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0",
+    "pdf-parse": "^1.1.1",
+    "web-push": "^3.6.7"
+  }
+}
