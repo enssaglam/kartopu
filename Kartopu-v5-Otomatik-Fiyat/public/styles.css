@@ -536,3 +536,47 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 [data-theme="dark"] .income-dot.estimated{border-color:#D8B35F;}
 [data-theme="dark"] .income-dot.announced{background:#72C98D;border-color:#72C98D;}
 @media(max-width:360px){.income-legend{gap:12px;padding:13px 6px;}.income-legend>span{font-size:12px;gap:5px;}.income-filters{gap:5px;}.income-filters>button{font-size:12px;}.income-month-grid{gap:9px;}.income-event{padding:14px;}.income-payment-date{font-size:14px;}.income-event-value strong{font-size:21px;}.income-reminder-link{gap:9px;padding:15px 12px;}}
+
+/* Dividend-funded purchases */
+.reinvest-entry,.reinvest-action{display:block;width:100%;min-height:45px;margin:12px 0 14px;font-size:14px;}
+.reinvest-currency{display:flex;flex:0 0 auto;border:1px solid var(--paper-line);border-radius:12px;overflow:hidden;background:var(--card-bg);}
+.reinvest-currency button{border:0;background:transparent;color:var(--ink-soft);font-size:13px;padding:10px 12px;min-height:40px;}
+.reinvest-currency button.active{background:#174A35;color:#fff;}
+.reinvest-balances>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--paper-line);font-size:14px;}
+.reinvest-balances>div:first-child{padding-top:0;}
+.reinvest-balances>div:last-child{border-bottom:0;padding-bottom:0;}
+.reinvest-balances strong{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.025em;}
+.gold-value{color:#9B7327;}
+.reinvest-ledger-note{font-size:12px;line-height:1.6;margin:0 3px 21px;}
+.reinvest-purchase{display:flex;align-items:center;flex-wrap:wrap;gap:13px 8px;width:100%;text-align:left;color:var(--ink);padding:16px;}
+.reinvest-purchase>.asset-identity{flex:1;min-width:0;}
+.reinvest-purchase .asset-identity strong{font-size:17px;}
+.reinvest-purchase .asset-identity small{font-size:12px;line-height:1.6;}
+.reinvest-purchase .avatar{height:39px;width:39px;flex-basis:39px;margin-right:10px;}
+.reinvest-funded-value{text-align:right;background:#F6EBD1;padding:7px 9px;border-radius:10px;color:#6E511B;}
+.reinvest-funded-value strong{display:block;font-size:15px;}
+.reinvest-funded-value small{display:block;font-size:11px;margin-top:3px;}
+.reinvest-purchase-meta{flex:0 0 100%;border-top:1px solid var(--paper-line);padding-top:10px;font-size:12px;color:var(--ink-soft);line-height:1.5;}
+.reinvest-tip{background:#EEF4E9;border-color:#DDE7D5;margin-top:18px;}
+.reinvest-tip strong{font-size:16px;}
+.reinvest-tip p{font-size:13px;line-height:1.6;margin:6px 0 0;}
+.buy-funding{margin:17px 0;padding:16px;background:var(--card-bg);}
+.buy-funding h3{font-family:Inter,sans-serif;margin:0 0 8px;font-size:18px;}
+.buy-funding>.helper-text{font-size:13px;line-height:1.6;}
+.funding-available{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:13px 0;padding:12px;border-radius:10px;background:var(--paper-dim);}
+.funding-available span{font-size:13px;line-height:1.4;}
+.funding-available strong{font-size:20px;white-space:nowrap;color:#9B7327;}
+.buy-funding .text-button{min-height:40px;font-size:12px;}
+.buy-funding .field{margin-bottom:8px;}
+.funding-split{display:grid;grid-template-columns:1fr 1fr;gap:14px;border-top:1px solid var(--paper-line);padding-top:13px;}
+.funding-split>span{font-size:13px;color:var(--ink-soft);}
+.funding-split strong{display:block;font-size:20px;margin-top:5px;color:var(--ink);overflow-wrap:anywhere;}
+.funding-error{color:var(--red)!important;}
+.funding-warning{border-left:3px solid var(--red);}
+.funding-warning strong{font-size:15px;}
+.funding-warning p{font-size:13px;line-height:1.6;margin-bottom:0;}
+.sheet select#reinvest-selection{width:100%;font-size:16px;min-height:48px;border:1px solid var(--paper-line);border-radius:10px;background:var(--card-bg);color:var(--ink);padding:10px;}
+[data-theme="dark"] .reinvest-funded-value{background:#433923;color:#E8CE92;}
+[data-theme="dark"] .reinvest-tip{background:#20382B;border-color:#34503D;}
+[data-theme="dark"] .gold-value,[data-theme="dark"] .funding-available strong{color:#E0BD6B;}
+@media(max-width:360px){.reinvest-balances>div{font-size:13px;}.reinvest-balances strong{font-size:18px;}.reinvest-purchase{padding:13px;}.reinvest-funded-value{padding:7px;}.reinvest-purchase .asset-identity small{font-size:11px;}.reinvest-currency button{padding:10px;}.funding-split strong{font-size:18px;}}

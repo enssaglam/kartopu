@@ -856,6 +856,124 @@ function attachAnalyticsHandlers() {
   if(scroll){const selected=scroll.querySelector('[aria-pressed="true"]');if(selected)scroll.scrollLeft=Math.max(0,selected.offsetLeft+selected.offsetWidth-scroll.clientWidth);}
 }
 
+/* ---------------- Dividend-funded purchase ledger ---------------- */
+function reinvestCurrency() { return state.settings.reinvestCurrency==='TRY'?'TRY':'USD'; }
+function dividendFundingAmount(transaction) {
+  if(transaction.dividendAmount===null||transaction.dividendAmount===undefined||transaction.dividendAmount==='')return 0;
+  return Number(transaction.dividendAmount);
+}
+function parseDividendFunding(value) {
+  if(value===null||value===undefined||String(value).trim()==='')return 0;
+  const amount=Number(value);
+  return Number.isFinite(amount)&&amount>=0?amount:NaN;
+}
+function reinvestmentLedger(currency, excludeId) {
+  const groups=new Map(), records=reportReceipts().filter(function(d){return d.currency===currency;});
+  let received=0,used=0,issues=0;
+  function group(date){if(!groups.has(date))groups.set(date,{date:date,credit:0,debit:0});return groups.get(date);}
+  records.forEach(function(d){const amount=dividendNetNative(d);received+=amount;group(d.date).credit+=amount;});
+  const buys=(state.transactions||[]).filter(function(t){return t.type==='BUY'&&t.currency===currency&&(excludeId===undefined||t.id!==excludeId)&&t.dividendAmount!==undefined&&t.dividendAmount!==null&&t.dividendAmount!=='';});
+  buys.forEach(function(t){
+    const amount=dividendFundingAmount(t);if(amount===0)return;
+    if(!t.id)issues++;
+    if(!Number.isFinite(amount)||amount<0||!validReportDate(t.date)||t.date>localToday()){issues++;return;}
+    const total=Number(t.shares)*Number(t.price);
+    if(!Number.isFinite(total)||Number(t.shares)<=0||Number(t.price)<=0||amount>total+1e-8)issues++;
+    used+=amount;group(t.date).debit+=amount;
+  });
+  let balance=0,minimum=0;
+  const timeline=[...groups.values()].sort(function(a,b){return a.date.localeCompare(b.date);}).map(function(day){balance+=day.credit-day.debit;minimum=Math.min(minimum,balance);return Object.assign({},day,{balance:balance});});
+  return {currency:currency,received:received,used:used,balance:Math.abs(received-used)<1e-8?0:received-used,minimum:minimum,issues:issues,timeline:timeline,records:records,buys:buys.filter(function(t){return dividendFundingAmount(t)!==0;})};
+}
+function availableDividendFunding(currency,date,excludeId) {
+  if(!['TRY','USD'].includes(currency)||!validReportDate(date)||date>localToday())return 0;
+  const ledger=reinvestmentLedger(currency,excludeId);
+  if(ledger.issues||ledger.minimum < -1e-8)return 0;
+  let balance=0,available=null;
+  ledger.timeline.forEach(function(day){
+    if(day.date<date){balance=day.balance;return;}
+    // At the purchase date same-day receipts are available. Later receipts may
+    // not fund an earlier purchase, and later commitments remain reserved.
+    if(available===null)available=day.date===date?day.balance:balance;
+    available=Math.min(available,day.balance);
+  });
+  return Math.max(0,available===null?balance:available);
+}
+function validateDividendFunding(currency,date,total,amount,excludeId) {
+  if(!['TRY','USD'].includes(currency)||!validReportDate(date)||date>localToday()||!Number.isFinite(total)||total<=0)return 'Alış tarihini, tutarını ve para birimini kontrol et.';
+  if(!Number.isFinite(amount)||amount<0)return 'Temettüden karşılanan tutar sıfır veya pozitif olmalı.';
+  if(amount>total+1e-8)return 'Temettüden karşılanan tutar alım toplamını aşamaz.';
+  if(amount>availableDividendFunding(currency,date,excludeId)+1e-8)return 'Bu tarihte kullanılabilir temettü bakiyesi yetersiz. Ödeme tarihlerini ve diğer alımlarını kontrol et.';
+  return '';
+}
+function setExistingBuyFunding(id,amount) {
+  const transaction=(state.transactions||[]).find(function(t){return t.id===id&&t.type==='BUY';});
+  if(!transaction)return 'Alım kaydı bulunamadı.';
+  if(amount===0){delete transaction.dividendAmount;return '';}
+  const error=validateDividendFunding(transaction.currency,transaction.date,Number(transaction.shares)*Number(transaction.price),amount,id);
+  if(error)return error;
+  if(amount>0)transaction.dividendAmount=amount;else delete transaction.dividendAmount;
+  return '';
+}
+function recordFundedBuy(h,shares,price,date,fxRate,amount) {
+  const total=shares*price, error=validateDividendFunding(h.currency,date,total,amount);
+  if(error)return {error:error};
+  if(!Number.isFinite(shares)||shares<=0||!Number.isFinite(price)||price<=0||!Number.isFinite(Number(h.shares))||Number(h.shares)<0||!Number.isFinite(Number(h.avgCost))||Number(h.avgCost)<0||!(fxRate===null||Number.isFinite(fxRate)&&fxRate>0))return {error:'Adet, maliyet ve varsa işlem kurunu kontrol et.'};
+  const newShares=Number(h.shares)+shares,newCost=(Number(h.shares)*Number(h.avgCost)+total)/newShares;
+  if(!Number.isFinite(newShares)||!Number.isFinite(newCost))return {error:'Alım tutarı geçersiz.'};
+  const transaction={id:uid(),holdingId:h.id,type:'BUY',market:h.market,symbol:h.symbol,shares:shares,price:price,currency:h.currency,date:date,...(fxRate!==null?{fxRate:fxRate}:{}),...(amount>0?{dividendAmount:amount}:{})};
+  h.shares=newShares;h.avgCost=newCost;state.transactions.push(transaction);
+  return {transaction:transaction};
+}
+function renderBuyFundingFields(prefix) {
+  return `<section class="buy-funding card"><h3>Alımın Kaynağı</h3><p class="helper-text">Bu alımın temettüden karşılanan kısmını gir. Kalan tutar yeni katkın olarak ayrılır.</p><div class="funding-available"><span>Bu tarihte kullanılabilir temettü</span><strong id="${prefix}-available"></strong></div><div class="field"><label for="${prefix}-dividend">Temettüden karşılanan tutar · <span id="${prefix}-currency"></span></label><input type="number" inputmode="decimal" min="0" step="any" id="${prefix}-dividend" value="0"><button class="text-button" id="${prefix}-use-balance" type="button">Uygun Bakiyeyi Kullan</button></div><div class="funding-split"><span>Alım toplamı<strong id="${prefix}-total"></strong></span><span>Yeni katkından<strong id="${prefix}-contribution"></strong></span></div><p class="helper-text" id="${prefix}-funding-note" role="status"></p></section>`;
+}
+function attachBuyFundingFields(overlay,options) {
+  const prefix=options.prefix, input=overlay.querySelector('#'+prefix+'-dividend');
+  function refresh(){
+    const currency=options.currency(),date=options.date(),total=Number(options.shares())*Number(options.price()),amount=parseDividendFunding(input.value);
+    const safeTotal=Number.isFinite(total)&&total>0?total:0,available=availableDividendFunding(currency,date,options.transactionId);
+    overlay.querySelector('#'+prefix+'-available').textContent=fmtMoney(available,currency);
+    overlay.querySelector('#'+prefix+'-currency').textContent=currency==='TRY'?'TL':'USD';
+    overlay.querySelector('#'+prefix+'-total').textContent=fmtMoney(safeTotal,currency);
+    overlay.querySelector('#'+prefix+'-contribution').textContent=fmtMoney(safeTotal-(Number.isFinite(amount)?amount:0),currency);
+    const note=overlay.querySelector('#'+prefix+'-funding-note');
+    note.textContent=safeTotal?validateDividendFunding(currency,date,safeTotal,amount,options.transactionId):'Adet ve fiyat girince alımın kaynak dağılımı hesaplanır.';
+    note.classList.toggle('funding-error',!!safeTotal&&!!note.textContent);
+  }
+  input.addEventListener('input',refresh);
+  (options.watch||[]).forEach(function(selector){const element=overlay.querySelector(selector);if(element)element.addEventListener('input',refresh);});
+  overlay.querySelector('#'+prefix+'-use-balance').addEventListener('click',function(){const total=Number(options.shares())*Number(options.price());const available=availableDividendFunding(options.currency(),options.date(),options.transactionId);input.value=String(Math.max(0,Math.floor(Math.min(Number.isFinite(total)?total:0,available)*100+1e-7)/100));refresh();});
+  refresh();return {refresh:refresh,amount:function(){return parseDividendFunding(input.value);}};
+}
+function renderReinvestment() {
+  const currency=reinvestCurrency(),ledger=reinvestmentLedger(currency), buys=ledger.buys.slice().sort(function(a,b){return b.date.localeCompare(a.date);});
+  const inconsistent=ledger.issues||ledger.minimum < -1e-8;
+  return `<div class="analytics-toolbar"><h1>Yeniden Yatırım</h1><div class="reinvest-currency" role="group" aria-label="Temettü bakiyesi para birimi"><button data-reinvest-currency="USD" class="${currency==='USD'?'active':''}" aria-pressed="${currency==='USD'}">USD</button><button data-reinvest-currency="TRY" class="${currency==='TRY'?'active':''}" aria-pressed="${currency==='TRY'}">TL</button></div></div><section class="card portfolio-hero analytics-hero"><h2>Yatırıma ayrılan temettü</h2><strong class="hero-value">${fmtMoney(ledger.used,currency)}</strong><p>Kaydettiğin temettü kaynaklı alımlar · Tüm yıllar</p></section><section class="card reinvest-balances"><div><span>Alınan net temettü</span><strong>${fmtMoney(ledger.received,currency)}</strong></div><div><span>Yeniden yatırılan</span><strong>${fmtMoney(ledger.used,currency)}</strong></div><div><span>Kalan temettü bakiyesi</span><strong class="${ledger.balance < -1e-8?'funding-error':'gold-value'}">${fmtMoney(ledger.balance,currency)}</strong></div></section><p class="helper-text reinvest-ledger-note">Yalnızca uygulamaya kaydettiğin hareketler. TL ve USD bakiyeleri ayrı tutulur; aracı kurum bakiyesi değildir.</p>${inconsistent?'<section class="card funding-warning" role="status"><strong>Kaynak kayıtlarını kontrol et</strong><p>Eksik veya değiştirilmiş temettü kayıtları nedeniyle bazı alımların bakiyesi karşılanmıyor. İlgili alımın temettü payını düzenle veya eksik ödeme kaydını tamamla.</p></section>':''}<div class="section-heading"><h2>Temettüden Alınanlar</h2><span class="helper-text">${buys.length} alım</span></div><div class="reinvest-purchases">${buys.map(function(t){return `<button class="card reinvest-purchase" data-edit-funding="${escapeReminderText(t.id)}"><span class="asset-identity">${avatarHtml(t.symbol)}<span><strong>${escapeReminderText(t.symbol)}</strong><small>${Number(t.shares).toLocaleString('tr-TR')} adet · Toplam ${fmtMoney(Number(t.shares)*Number(t.price),currency)}</small></span></span><span class="reinvest-funded-value"><strong>${Number.isFinite(dividendFundingAmount(t))?fmtMoney(dividendFundingAmount(t),currency):'Geçersiz'}</strong><small>Temettüden</small></span><span class="reinvest-purchase-meta">${validReportDate(t.date)?fmtDate(t.date):'Tarih eksik'} · ${currency==='TRY'?'TL':'USD'} temettü bakiyesinden · Düzenle</span></button>`;}).join('')||'<section class="card income-empty"><h2>İlk yeniden yatırımını kaydet</h2><p class="helper-text">Temettüyle yaptığın alımı ekle veya daha önce kaydettiğin alımın temettüden karşılanan kısmını işaretle.</p></section>'}</div><button class="btn btn-primary reinvest-action" data-new-reinvest>＋ Temettüyle Alım Kaydet</button><button class="btn btn-ghost reinvest-action" data-mark-reinvest>Kayıtlı Alımı İşaretle</button><section class="card reinvest-tip"><strong>Küçük ödemeler, yeni paylar.</strong><p class="helper-text">Kayıtlı bir alımı işaretlemek adedi veya maliyeti değiştirmez. Yeni alım kaydı portföyüne bir kez eklenir.</p></section>${ledger.records.some(function(d){return d.netAmount===null||d.netAmount===undefined||d.netAmount==='';})?'<p class="helper-text reinvest-ledger-note">Net tutarı girilmemiş ödemelerde mevcut stopaj ayarları kullanılır. Gerçek net tutarı girmen bakiyeyi daha doğru gösterir.</p>':''}`;
+}
+function reinvestmentOverlay(title,body) {
+  const overlay=document.createElement('div');overlay.className='overlay';overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>'+title+'</h2><button class="close-x" aria-label="Kapat">✕</button></div>'+body+'</div>';document.body.appendChild(overlay);overlay.querySelector('.close-x').addEventListener('click',function(){overlay.remove();});overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();});return overlay;
+}
+function openReinvestmentPicker(existingBuy) {
+  const currency=reinvestCurrency();
+  const items=existingBuy?reportBuys().filter(function(t){return t.currency===currency;}):(state.holdings||[]).filter(function(h){return h.currency===currency;});
+  const overlay=reinvestmentOverlay(existingBuy?'Kayıtlı Alımı İşaretle':'Temettüyle Alım',`<p class="helper-text">${existingBuy?'Bu işlem yalnızca alımın kaynak bilgisini değiştirir. Adet ve maliyet yeniden eklenmez.':'Daha önce kaydetmediğin bir alımı ekle. Kayıtlı bir alım için “Kayıtlı Alımı İşaretle”yi kullan.'}</p><p class="helper-text">${currency==='USD'?'USD':'TL'} temettü bakiyesi · ${fmtMoney(reinvestmentLedger(currency).balance,currency)}</p><div class="field"><label for="reinvest-selection">${existingBuy?'Alım kaydı':'Alınan varlık'}</label><select id="reinvest-selection">${items.map(function(item,index){return '<option value="'+index+'">'+escapeReminderText(item.symbol)+(existingBuy?' · '+fmtDate(item.date)+' · '+fmtMoney(Number(item.shares)*Number(item.price),currency):'')+'</option>';}).join('')}</select></div>${items.length?'<button class="btn btn-primary reinvest-action" id="continue-reinvest">Devam Et</button>':'<p class="helper-text">Bu para biriminde '+(existingBuy?'kayıtlı alım':'varlık')+' bulunmuyor.</p>'}${!existingBuy?'<button class="btn btn-ghost reinvest-action" id="new-reinvest-holding">Yeni Varlıkla Alım Kaydet</button>':''}<p class="helper-text">Aracı kurumunda işlem yapmaz; yaptığın alımı kaydeder.</p>`);
+  const next=overlay.querySelector('#continue-reinvest');if(next)next.addEventListener('click',function(){const item=items[Number(overlay.querySelector('#reinvest-selection').value)];if(!item)return;overlay.remove();if(existingBuy)openExistingFundingForm(item);else openBuyForm(item,{reinvest:true});});
+  const add=overlay.querySelector('#new-reinvest-holding');if(add)add.addEventListener('click',function(){overlay.remove();openHoldingForm(null,{reinvest:true,currency:currency});});
+}
+function openExistingFundingForm(transaction) {
+  const overlay=reinvestmentOverlay(escapeReminderText(transaction.symbol)+' · Alım Kaynağı',`<p class="helper-text">${fmtDate(transaction.date)} · ${Number(transaction.shares).toLocaleString('tr-TR')} adet · ${fmtMoney(Number(transaction.shares)*Number(transaction.price),transaction.currency)}. Yalnızca kaynak bilgisi düzenlenir.</p>${renderBuyFundingFields('existing-funding')}<button class="btn btn-primary reinvest-action" id="save-existing-funding">Kaynak Bilgisini Kaydet</button><p class="helper-text">Temettü payını kaldırmak için 0 gir. Alım kaydı ve portföy adedin korunur.</p>`);
+  overlay.querySelector('#existing-funding-dividend').value=String(dividendFundingAmount(transaction)||0);
+  const fields=attachBuyFundingFields(overlay,{prefix:'existing-funding',currency:()=>transaction.currency,date:()=>transaction.date,shares:()=>transaction.shares,price:()=>transaction.price,transactionId:transaction.id});
+  overlay.querySelector('#save-existing-funding').addEventListener('click',function(){const error=setExistingBuyFunding(transaction.id,fields.amount());if(error){alert(error);return;}saveState();overlay.remove();render();});
+}
+function attachReinvestmentHandlers() {
+  qsaEach(document,'[data-reinvest-currency]',function(button){button.addEventListener('click',function(){state.settings.reinvestCurrency=button.dataset.reinvestCurrency;saveState();render();});});
+  qsaEach(document,'[data-new-reinvest]',function(button){button.addEventListener('click',function(){openReinvestmentPicker(false);});});
+  qsaEach(document,'[data-mark-reinvest]',function(button){button.addEventListener('click',function(){openReinvestmentPicker(true);});});
+  qsaEach(document,'[data-edit-funding]',function(button){button.addEventListener('click',function(){const transaction=(state.transactions||[]).find(function(t){return t.id===button.dataset.editFunding;});if(transaction)openExistingFundingForm(transaction);});});
+}
+
 /* ============================================================
    RENDERING
    ============================================================ */
@@ -887,6 +1005,7 @@ function render() {
   else if (state.activeTab === 'settings') screen.innerHTML = renderSettings();
   else if (state.activeTab === 'monthly') screen.innerHTML = renderMonthlySummary();
   else if (state.activeTab === 'growth') screen.innerHTML = renderDividendGrowth();
+  else if (state.activeTab === 'reinvest') screen.innerHTML = renderReinvestment();
   else screen.innerHTML = renderMore();
 
   attachGlobalHandlers();
@@ -896,13 +1015,14 @@ function render() {
   if (state.activeTab === 'calendar') attachIncomeCalendarHandlers();
   if (state.activeTab === 'dashboard' || state.activeTab === 'dividends') refreshEtfCalendar(false);
   if (state.activeTab === 'monthly' || state.activeTab === 'growth') attachAnalyticsHandlers();
+  if (state.activeTab === 'reinvest') attachReinvestmentHandlers();
 }
 
 function renderTopbar() {
   const tab = state.activeTab;
   const titles = { holdings:'Portföy', dividends:'Temettü', calendar:'Takvim', reminders:'ETF Hatırlatmaları', more:'Diğer', settings:'Ayarlar', snowball:'Kartopu Etkisi' };
   const years = Array.from(new Set([new Date().getFullYear()-1, new Date().getFullYear(), new Date().getFullYear()+1, receiptYear()].concat(state.dividends.map(function(d){return Number(String(d.date).slice(0,4));})))).filter(Number.isFinite).sort(function(a,b){return b-a;});
-  const title = ['dashboard','monthly','growth','calendar'].includes(tab) ? '<div class="brand"><span class="ring" aria-hidden="true"></span><h1>Kartopu</h1></div>' : '<div class="page-title">'+(tab==='reminders'?'<button class="back-button" data-nav="calendar" aria-label="Takvime dön">‹</button>':['settings','snowball'].includes(tab)?'<button class="back-button" data-nav="more" aria-label="Diğer menüsüne dön">‹</button>':'')+'<h1>'+escapeReminderText(titles[tab] || 'Diğer')+'</h1></div>';
+  const title = ['dashboard','monthly','growth','calendar','reinvest'].includes(tab) ? '<div class="brand"><span class="ring" aria-hidden="true"></span><h1>Kartopu</h1></div>' : '<div class="page-title">'+(tab==='reminders'?'<button class="back-button" data-nav="calendar" aria-label="Takvime dön">‹</button>':['settings','snowball'].includes(tab)?'<button class="back-button" data-nav="more" aria-label="Diğer menüsüne dön">‹</button>':'')+'<h1>'+escapeReminderText(titles[tab] || 'Diğer')+'</h1></div>';
   const controls = tab==='dividends' ? `<label class="year-picker"><span class="sr-only">Temettü yılı</span><select id="dividend-year">${years.map(function(y){return `<option value="${y}" ${y===receiptYear()?'selected':''}>${y}</option>`;}).join('')}</select></label><button class="add-button" data-add-dividend aria-label="Temettü ekle">+</button>` : tab==='holdings' ? '<button class="add-button" data-add-holding aria-label="Varlık ekle">+</button>' : '<button class="profile-button" data-nav="settings" aria-label="Ayarları aç">E</button>';
   return `<header class="topbar">${title}<div class="topbar-controls">${controls}</div></header>`;
 }
@@ -929,7 +1049,7 @@ function renderTabbar() {
     <div class="tabbar">
       ${tabs.map(function(t) {
         return `
-        <button data-tab="${t.id}" aria-label="${t.label}" aria-current="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && state.activeTab==='growth') || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'page' : 'false'}" class="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && state.activeTab==='growth') || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'active' : ''}">
+        <button data-tab="${t.id}" aria-label="${t.label}" aria-current="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && ['growth','reinvest'].includes(state.activeTab)) || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'page' : 'false'}" class="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && ['growth','reinvest'].includes(state.activeTab)) || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'active' : ''}">
           <span class="ic">${TAB_ICONS[t.id]}</span>
           <span>${t.label}</span>
         </button>`;
@@ -1213,7 +1333,8 @@ const holdingTransactions = (state.transactions || [])
   });
 }
 
-function openBuyForm(h) {
+function openBuyForm(h, options) {
+  options=options||{};
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
 
@@ -1222,7 +1343,7 @@ function openBuyForm(h) {
   overlay.innerHTML = `
     <div class="sheet">
       <div class="sheet-head">
-        <h2>${h.symbol} Alış Ekle</h2>
+        <h2>${options.reinvest?'Temettüyle Alım · ':''}${escapeReminderText(h.symbol)}${options.reinvest?'':' Alış Ekle'}</h2>
         <button class="close-x">✕</button>
       </div>
 
@@ -1243,6 +1364,7 @@ function openBuyForm(h) {
         </div>
       </div>
 
+      ${renderBuyFundingFields('buy-funding')}
       <div class="field"><label for="buy-fx-rate">Alış günü USD/TRY kuru (opsiyonel)</label><input type="number" step="any" min="0.0001" id="buy-fx-rate" placeholder="Örn. 50,00"><p class="helper-text">İşlem kurunu biliyorsan gir. Boş bırakılırsa dövizli tutar aylık raporda güncel kurla çevrilir.</p></div>
       <button class="btn btn-primary" id="save-buy" style="width:100%; margin-top:16px;">
         Alışı Kaydet
@@ -1256,6 +1378,8 @@ function openBuyForm(h) {
     overlay.remove();
   });
 
+  const fundingFields=attachBuyFundingFields(overlay,{prefix:'buy-funding',currency:()=>h.currency,date:()=>overlay.querySelector('#buy-date').value,shares:()=>overlay.querySelector('#buy-shares').value,price:()=>overlay.querySelector('#buy-price').value,watch:['#buy-date','#buy-shares','#buy-price']});
+
   overlay.querySelector('#save-buy').addEventListener('click', function() {
     const shares = parseFloat(overlay.querySelector('#buy-shares').value);
     const price = parseFloat(overlay.querySelector('#buy-price').value);
@@ -1267,28 +1391,8 @@ function openBuyForm(h) {
       return;
     }
 
-    const oldShares = Number(h.shares || 0);
-    const oldAvgCost = Number(h.avgCost || 0);
-
-    const newShares = oldShares + shares;
-    const newAvgCost =
-      ((oldShares * oldAvgCost) + (shares * price)) / newShares;
-
-    h.shares = newShares;
-    h.avgCost = newAvgCost;
-
-    state.transactions.push({
-      id: uid(),
-      holdingId: h.id,
-      type: 'BUY',
-      market: h.market,
-      symbol: h.symbol,
-      shares: shares,
-      price: price,
-      currency: h.currency,
-      date: date,
-      ...(fxRate!==null?{fxRate:fxRate}:{})
-    });
+    const result=recordFundedBuy(h,shares,price,date,fxRate,fundingFields.amount());
+    if(result.error){alert(result.error);return;}
 
     saveState();
     overlay.remove();
@@ -1296,15 +1400,16 @@ function openBuyForm(h) {
   });
 }
 
-function openHoldingForm(existing) {
+function openHoldingForm(existing, options) {
+  options=options||{};
   const isEdit = !!existing;
-  const h = existing || { market: 'BIST', symbol: '', shares: '', avgCost: '', currentPrice: '', currency: 'TRY' };
+  const h = existing || { market: options.currency==='USD'?'GLOBAL':'BIST', symbol: '', shares: '', avgCost: '', currentPrice: '', currency: options.currency==='USD'?'USD':'TRY' };
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   overlay.innerHTML = `
     <div class="sheet">
       <div class="sheet-head">
-        <h2>${isEdit ? 'Pozisyonu Düzenle' : 'Yeni Pozisyon'}</h2>
+        <h2>${isEdit ? 'Pozisyonu Düzenle' : options.reinvest?'Temettüyle Yeni Varlık':'Yeni Pozisyon'}</h2>
         <button class="close-x">✕</button>
       </div>
       <div class="field">
@@ -1342,6 +1447,7 @@ function openHoldingForm(existing) {
         </div>
       </div>
       ${!isEdit?'<div class="field"><label for="f-buy-date">Alış tarihi</label><input type="date" id="f-buy-date" value="'+localToday()+'"></div><div class="field"><label for="f-buy-fx">Alış günü USD/TRY kuru (opsiyonel)</label><input type="number" min="0.0001" step="any" id="f-buy-fx" placeholder="Biliyorsan işlem kurunu gir"><p class="helper-text">Alım aylık özette bu tarihe yazılır. Kur boşsa raporda güncel kur kullanılır.</p></div>':''}
+      ${!isEdit?renderBuyFundingFields('holding-funding'):''}
       <button class="btn btn-primary" id="save-holding">${isEdit ? 'Kaydet' : 'Ekle'}</button>
       ${isEdit ? '<button class="btn btn-danger" id="delete-holding" style="width:100%; margin-top:8px;">Sil</button>' : ''}
     </div>
@@ -1349,6 +1455,7 @@ function openHoldingForm(existing) {
   document.body.appendChild(overlay);
 
   let market = h.market, currency = h.currency;
+  const fundingFields=!isEdit?attachBuyFundingFields(overlay,{prefix:'holding-funding',currency:()=>currency,date:()=>overlay.querySelector('#f-buy-date').value,shares:()=>overlay.querySelector('#f-shares').value,price:()=>overlay.querySelector('#f-avgcost').value,watch:['#f-buy-date','#f-shares','#f-avgcost']}):null;
   overlay.querySelector('#seg-market').addEventListener('click', function(e) {
     if (e.target.tagName !== 'BUTTON') return;
     market = e.target.dataset.val;
@@ -1357,6 +1464,7 @@ function openHoldingForm(existing) {
   overlay.querySelector('#seg-currency').addEventListener('click', function(e) {
     if (e.target.tagName !== 'BUTTON') return;
     currency = e.target.dataset.val;
+    if(fundingFields){overlay.querySelector('#holding-funding-dividend').value='0';fundingFields.refresh();}
     qsaEach(overlay, '#seg-currency button', function(b) { b.classList.toggle('active', b.dataset.val === currency); });
   });
   overlay.querySelector('.close-x').addEventListener('click', function() { overlay.remove(); });
@@ -1370,6 +1478,9 @@ function openHoldingForm(existing) {
     const purchaseDate=isEdit?null:overlay.querySelector('#f-buy-date').value;
     const fxRate=isEdit?null:parseOptionalFxRate(overlay.querySelector('#f-buy-fx').value);
     if (!symbol || !Number.isFinite(shares) || shares<=0 || !Number.isFinite(avgCost) || avgCost<=0 || (!isEdit && (!validReportDate(purchaseDate) || purchaseDate>localToday())) || Number.isNaN(fxRate)) { alert('Sembol, pozitif adet/maliyet, gerçekleşen alış tarihi ve varsa kuru kontrol et.'); return; }
+    const dividendAmount=isEdit?0:fundingFields.amount();
+    const fundingError=isEdit?'':validateDividendFunding(currency,purchaseDate,shares*avgCost,dividendAmount);
+    if(fundingError){alert(fundingError);return;}
     const record = Object.assign({}, isEdit ? h : {}, {
       id: isEdit ? h.id : uid(),
       market: market, symbol: symbol, shares: shares, avgCost: avgCost, currency: currency,
@@ -1395,7 +1506,8 @@ state.transactions.push({
    price: record.avgCost,
    currency: record.currency,
    date: purchaseDate,
-   ...(fxRate!==null?{fxRate:fxRate}:{})
+   ...(fxRate!==null?{fxRate:fxRate}:{}),
+   ...(dividendAmount>0?{dividendAmount:dividendAmount}:{})
 });
     }
     saveState();
@@ -1422,14 +1534,14 @@ function renderDividends() {
   const view = state.settings.dividendView === 'received' ? 'received' : 'expected';
   const received = receivedForYear(year).slice().sort(function(a,b){return b.date.localeCompare(a.date);});
   return `<section class="card portfolio-hero dividend-hero"><h2>${year===new Date().getFullYear()?'Bu yıl':year+' yılında'} alınan net temettü</h2><strong class="hero-value">${fmtMoney(goal.received,goal.currency)}</strong><p>${goal.goal>0?'Hedef gerçekleşmesi: %'+Math.round(goal.ratio*100):'Hedefini Diğer > Ayarlar bölümünden belirleyebilirsin.'}</p></section>
-    <button class="btn btn-ghost growth-entry" data-nav="growth">Temettü Büyümesini Gör</button>
+    <button class="btn btn-ghost growth-entry" data-nav="growth">Temettü Büyümesini Gör</button><button class="btn btn-ghost reinvest-entry" data-nav="reinvest">Temettüyle Yeniden Yatırım</button>
     <div class="market-filter dividend-filter" role="group" aria-label="Temettü görünümü"><button data-dividend-view="expected" aria-pressed="${view==='expected'}" class="${view==='expected'?'active':''}">Beklenen</button><button data-dividend-view="received" aria-pressed="${view==='received'}" class="${view==='received'?'active':''}">Alınan</button></div>
     ${view==='expected' ? renderExpectedPayments(year) + renderLatestReceipts(3,year) : `<div class="received-history">${received.map(function(d){return `<button class="card asset-card" data-dividend-id="${escapeReminderText(d.id)}"><span class="asset-identity">${avatarHtml(d.symbol)}<span><strong>${escapeReminderText(d.symbol)}</strong><small>${fmtDate(d.date)}</small><small>${Number(d.shares).toLocaleString('tr-TR')} adet · Brüt ${fmtMoney(d.perShare,d.currency,{decimals:4})}/adet</small></span></span><span class="asset-value"><strong class="receipt-amount">${fmtMoney(dividendNetNative(d),d.currency)}</strong><small>${d.netAmount!==null&&d.netAmount!==undefined?'Kaydedilen net':'Stopaj sonrası'}</small></span></button>`;}).join('') || '<section class="card empty"><h2>Henüz ödeme kaydı yok</h2><p>Bu yıl aldığın temettüyü üstteki + düğmesiyle kaydedebilirsin.</p></section>'}</div>`}
     <p class="helper-text valuation-note">Beklenen ödemeler alınan gelire eklenmez. Hesaba geçiş zamanı aracı kurumuna göre değişebilir.</p>`;
 }
 
 function renderMore() {
-  return `<section class="card more-intro"><div class="brand"><span class="ring"></span><h2>Kartopu</h2></div><p class="helper-text">Birikimin büyürken her adımı takip et.</p></section><section class="card more-links"><button data-nav="monthly"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>Aylık Özet</strong><small>Ay ay alımların ve alınan temettüler</small></span></button><button data-nav="growth"><span class="more-icon">${TAB_ICONS.dashboard}</span><span><strong>Temettü Büyümesi</strong><small>Gerçek ödemelerle aylık karşılaştırma</small></span></button><button data-nav="snowball"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Kartopu Etkisi</strong><small>Yeniden yatırım ve büyüme simülasyonu</small></span></button><button data-nav="settings"><span class="more-icon">${TAB_ICONS.settings}</span><span><strong>Ayarlar ve Yedekleme</strong><small>Hedef, görünüm, kur ve veri yedekleri</small></span></button><button data-nav="reminders"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>ETF Hatırlatmaları</strong><small>JEPQ ve SCHD bildirim tercihleri</small></span></button></section><p class="data-freshness">Kartopu · Sürüm 2026.12.02.7</p>`;
+  return `<section class="card more-intro"><div class="brand"><span class="ring"></span><h2>Kartopu</h2></div><p class="helper-text">Birikimin büyürken her adımı takip et.</p></section><section class="card more-links"><button data-nav="monthly"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>Aylık Özet</strong><small>Ay ay alımların ve alınan temettüler</small></span></button><button data-nav="growth"><span class="more-icon">${TAB_ICONS.dashboard}</span><span><strong>Temettü Büyümesi</strong><small>Gerçek ödemelerle aylık karşılaştırma</small></span></button><button data-nav="reinvest"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Temettüyle Yeniden Yatırım</strong><small>Temettü ve yeni katkı kaynaklarını ayrı takip et</small></span></button><button data-nav="snowball"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Kartopu Etkisi</strong><small>Yeniden yatırım ve büyüme simülasyonu</small></span></button><button data-nav="settings"><span class="more-icon">${TAB_ICONS.settings}</span><span><strong>Ayarlar ve Yedekleme</strong><small>Hedef, görünüm, kur ve veri yedekleri</small></span></button><button data-nav="reminders"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>ETF Hatırlatmaları</strong><small>JEPQ ve SCHD bildirim tercihleri</small></span></button></section><p class="data-freshness">Kartopu · Sürüm 2026.12.02.8</p>`;
 }
 
 function openDividendForm(existing, prefill) {
@@ -1824,7 +1936,7 @@ function renderSettings() {
     <div class="card">
       <div class="card-title">Telefon Uygulaması</div>
       <p class="helper-text">${phoneInstallHelp()}</p>
-      <p class="helper-text">Sürüm: 2026.12.02.7 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
+      <p class="helper-text">Sürüm: 2026.12.02.8 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
       <button class="btn btn-ghost" id="check-app-update" style="width:100%;">Uygulamayı Güncelle</button>
       <p class="helper-text" id="app-update-status" role="status"></p>
     </div>
