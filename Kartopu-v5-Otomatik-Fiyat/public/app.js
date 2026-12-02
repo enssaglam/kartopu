@@ -471,7 +471,7 @@ async function refreshEtfCalendar(force) {
     if (!Array.isArray(data.funds) || !/^\d{4}-\d{2}-\d{2}$/.test(data.today || '')) throw new Error('Takvim yanıtı geçersiz.');
     etfCalendar = { funds: data.funds, today: data.today, loadedAt: Date.now(), attemptedAt: Date.now(), loading: false, error: false };
   } catch (_) { etfCalendar.loading = false; etfCalendar.error = true; }
-  if (['calendar','settings','dashboard','dividends'].includes(state.activeTab)) render();
+  if (['calendar','reminders','settings','dashboard','dividends'].includes(state.activeTab)) render();
 }
 function renderEtfReminderCard() {
   const reason = pushUnavailableReason();
@@ -881,7 +881,8 @@ function render() {
   if (state.activeTab === 'dashboard') screen.innerHTML = renderDashboard();
   else if (state.activeTab === 'holdings') screen.innerHTML = renderHoldings();
   else if (state.activeTab === 'dividends') screen.innerHTML = renderDividends();
-  else if (state.activeTab === 'calendar') screen.innerHTML = renderEtfReminderCard() + renderCalendar();
+  else if (state.activeTab === 'calendar') screen.innerHTML = renderCalendar();
+  else if (state.activeTab === 'reminders') screen.innerHTML = renderEtfReminderCard();
   else if (state.activeTab === 'snowball') screen.innerHTML = renderSnowball();
   else if (state.activeTab === 'settings') screen.innerHTML = renderSettings();
   else if (state.activeTab === 'monthly') screen.innerHTML = renderMonthlySummary();
@@ -891,16 +892,17 @@ function render() {
   attachGlobalHandlers();
   if (state.activeTab === 'snowball') attachSnowballHandlers();
   if (state.activeTab === 'settings') attachSettingsHandlers();
-  if (state.activeTab === 'calendar' || state.activeTab === 'settings') attachEtfReminderHandlers();
+  if (state.activeTab === 'reminders' || state.activeTab === 'settings') attachEtfReminderHandlers();
+  if (state.activeTab === 'calendar') attachIncomeCalendarHandlers();
   if (state.activeTab === 'dashboard' || state.activeTab === 'dividends') refreshEtfCalendar(false);
   if (state.activeTab === 'monthly' || state.activeTab === 'growth') attachAnalyticsHandlers();
 }
 
 function renderTopbar() {
   const tab = state.activeTab;
-  const titles = { holdings:'Portföy', dividends:'Temettü', calendar:'Takvim', more:'Diğer', settings:'Ayarlar', snowball:'Kartopu Etkisi' };
+  const titles = { holdings:'Portföy', dividends:'Temettü', calendar:'Takvim', reminders:'ETF Hatırlatmaları', more:'Diğer', settings:'Ayarlar', snowball:'Kartopu Etkisi' };
   const years = Array.from(new Set([new Date().getFullYear()-1, new Date().getFullYear(), new Date().getFullYear()+1, receiptYear()].concat(state.dividends.map(function(d){return Number(String(d.date).slice(0,4));})))).filter(Number.isFinite).sort(function(a,b){return b-a;});
-  const title = ['dashboard','monthly','growth'].includes(tab) ? '<div class="brand"><span class="ring" aria-hidden="true"></span><h1>Kartopu</h1></div>' : '<div class="page-title">'+(['settings','snowball'].includes(tab)?'<button class="back-button" data-nav="more" aria-label="Diğer menüsüne dön">‹</button>':'')+'<h1>'+escapeReminderText(titles[tab] || 'Diğer')+'</h1></div>';
+  const title = ['dashboard','monthly','growth','calendar'].includes(tab) ? '<div class="brand"><span class="ring" aria-hidden="true"></span><h1>Kartopu</h1></div>' : '<div class="page-title">'+(tab==='reminders'?'<button class="back-button" data-nav="calendar" aria-label="Takvime dön">‹</button>':['settings','snowball'].includes(tab)?'<button class="back-button" data-nav="more" aria-label="Diğer menüsüne dön">‹</button>':'')+'<h1>'+escapeReminderText(titles[tab] || 'Diğer')+'</h1></div>';
   const controls = tab==='dividends' ? `<label class="year-picker"><span class="sr-only">Temettü yılı</span><select id="dividend-year">${years.map(function(y){return `<option value="${y}" ${y===receiptYear()?'selected':''}>${y}</option>`;}).join('')}</select></label><button class="add-button" data-add-dividend aria-label="Temettü ekle">+</button>` : tab==='holdings' ? '<button class="add-button" data-add-holding aria-label="Varlık ekle">+</button>' : '<button class="profile-button" data-nav="settings" aria-label="Ayarları aç">E</button>';
   return `<header class="topbar">${title}<div class="topbar-controls">${controls}</div></header>`;
 }
@@ -927,7 +929,7 @@ function renderTabbar() {
     <div class="tabbar">
       ${tabs.map(function(t) {
         return `
-        <button data-tab="${t.id}" aria-label="${t.label}" aria-current="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && state.activeTab==='growth') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'page' : 'false'}" class="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && state.activeTab==='growth') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'active' : ''}">
+        <button data-tab="${t.id}" aria-label="${t.label}" aria-current="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && state.activeTab==='growth') || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'page' : 'false'}" class="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && state.activeTab==='growth') || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'active' : ''}">
           <span class="ic">${TAB_ICONS[t.id]}</span>
           <span>${t.label}</span>
         </button>`;
@@ -1427,7 +1429,7 @@ function renderDividends() {
 }
 
 function renderMore() {
-  return `<section class="card more-intro"><div class="brand"><span class="ring"></span><h2>Kartopu</h2></div><p class="helper-text">Birikimin büyürken her adımı takip et.</p></section><section class="card more-links"><button data-nav="monthly"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>Aylık Özet</strong><small>Ay ay alımların ve alınan temettüler</small></span></button><button data-nav="growth"><span class="more-icon">${TAB_ICONS.dashboard}</span><span><strong>Temettü Büyümesi</strong><small>Gerçek ödemelerle aylık karşılaştırma</small></span></button><button data-nav="snowball"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Kartopu Etkisi</strong><small>Yeniden yatırım ve büyüme simülasyonu</small></span></button><button data-nav="settings"><span class="more-icon">${TAB_ICONS.settings}</span><span><strong>Ayarlar ve Yedekleme</strong><small>Hedef, görünüm, kur ve veri yedekleri</small></span></button><button data-nav="calendar"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>ETF Hatırlatmaları</strong><small>JEPQ ve SCHD bildirim tercihleri</small></span></button></section><p class="data-freshness">Kartopu · Sürüm 2026.12.01.6</p>`;
+  return `<section class="card more-intro"><div class="brand"><span class="ring"></span><h2>Kartopu</h2></div><p class="helper-text">Birikimin büyürken her adımı takip et.</p></section><section class="card more-links"><button data-nav="monthly"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>Aylık Özet</strong><small>Ay ay alımların ve alınan temettüler</small></span></button><button data-nav="growth"><span class="more-icon">${TAB_ICONS.dashboard}</span><span><strong>Temettü Büyümesi</strong><small>Gerçek ödemelerle aylık karşılaştırma</small></span></button><button data-nav="snowball"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Kartopu Etkisi</strong><small>Yeniden yatırım ve büyüme simülasyonu</small></span></button><button data-nav="settings"><span class="more-icon">${TAB_ICONS.settings}</span><span><strong>Ayarlar ve Yedekleme</strong><small>Hedef, görünüm, kur ve veri yedekleri</small></span></button><button data-nav="reminders"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>ETF Hatırlatmaları</strong><small>JEPQ ve SCHD bildirim tercihleri</small></span></button></section><p class="data-freshness">Kartopu · Sürüm 2026.12.02.7</p>`;
 }
 
 function openDividendForm(existing, prefill) {
@@ -1539,98 +1541,122 @@ function openDividendForm(existing, prefill) {
 const AY_ISIMLERI = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const AY_KISA = ['O','Ş','M','N','M','H','T','A','E','E','K','A'];
 
+/* ---------------- Annual income calendar ---------------- */
+const INCOME_MONTHS = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+// Periods only, never exact future dates or amounts. Official product references:
+// https://am.jpmorgan.com/us/en/asset-management/adv/products/jpmorgan-nasdaq-equity-premium-income-etf-46654q203/
+// https://www.schwabassetmanagement.com/products/schd
+const ETF_INCOME_PERIODS = { JEPQ:[1,2,3,4,5,6,7,8,9,10,11,12], SCHD:[3,6,9,12] };
+function incomeCalendarYear() {
+  const current=Number(localToday().slice(0,4)), value=Number(state.settings.incomeCalendarYear);
+  return Number.isInteger(value)&&value>=1900&&value<=current+1?value:current;
+}
+function incomeCalendarMonth() {
+  const value=Number(state.settings.incomeCalendarMonth);
+  return Number.isInteger(value)&&value>=1&&value<=12?value:0;
+}
+function incomeCalendarFilter() {
+  return ['all','announced','estimated','received'].includes(state.settings.incomeCalendarFilter)?state.settings.incomeCalendarFilter:'all';
+}
+function incomeDeclaredEvents() {
+  const found=new Map();
+  etfCalendar.funds.forEach(function(fund){
+    if(!['JEPQ','SCHD'].includes(fund.symbol))return;
+    (Array.isArray(fund.events)?fund.events:[]).forEach(function(event){
+      if(event.symbol!==fund.symbol||!validReportDate(event.paymentDate))return;
+      const key=paymentKey(event);
+      const amount=event.amount!==null&&event.amount!==undefined&&event.amount!==''&&Number.isFinite(Number(event.amount))&&Number(event.amount)>=0?Number(event.amount):null;
+      const normalized={id:key,symbol:fund.symbol,market:'GLOBAL',currency:'USD',status:'announced',date:event.paymentDate,month:event.paymentDate.slice(0,7),amount:amount,source:String(event.source||'ETF ödeme takvimi'),sourceUrl:event.sourceUrl,scheduled:!!event.scheduled,stale:!!fund.stale||etfCalendar.error,event:event};
+      if(!found.has(key)||(!normalized.scheduled&&found.get(key).scheduled))found.set(key,normalized);
+    });
+  });
+  return [...found.values()].sort(function(a,b){return a.date.localeCompare(b.date);});
+}
+function incomeCalendarYears() {
+  const current=Number(localToday().slice(0,4));
+  const years=[current-1,current,current+1,incomeCalendarYear()].concat(reportReceipts().map(function(d){return Number(d.date.slice(0,4));}),incomeDeclaredEvents().map(function(e){return Number(e.date.slice(0,4));}));
+  return [...new Set(years.filter(function(y){return y>=1900&&y<=current+1;}))].sort(function(a,b){return b-a;});
+}
+function incomeCalendarEvents(year) {
+  const events=[], declared=incomeDeclaredEvents(), receipts=reportReceipts(), occupied=new Set();
+  function occupy(market,symbol,month){occupied.add(market+':'+symbol+':'+month);}
+  receipts.forEach(function(d){
+    const symbol=String(d.symbol||'').toUpperCase();
+    occupy(d.market,symbol,d.date.slice(0,7));
+    const key=preservedPaymentKey(d,symbol,d.market);
+    if(key&&validReportDate(key.slice(symbol.length+1)))occupy(d.market,symbol,key.slice(symbol.length+1,symbol.length+8));
+    if(Number(d.date.slice(0,4))===year)events.push({id:'receipt:'+d.id,symbol:symbol,market:d.market,currency:d.currency,status:'received',date:d.date,month:d.date.slice(0,7),record:d});
+  });
+  declared.forEach(function(item){
+    occupy(item.market,item.symbol,item.month);
+    const received=receipts.some(function(d){return d.market==='GLOBAL'&&String(d.symbol).toUpperCase()===item.symbol&&(d.scheduledPaymentKey===item.id||d.date===item.date);});
+    if(Number(item.date.slice(0,4))===year&&!received)events.push(item);
+  });
+  // Estimates cover only forthcoming periods for assets still held. A recorded or
+  // declared payment replaces its period estimate; estimates never become receipts.
+  const todayMonth=localToday().slice(0,7), currentYear=Number(todayMonth.slice(0,4)), positions=new Set();
+  if(year>=currentYear&&year<=currentYear+1)state.holdings.forEach(function(h){
+    const symbol=String(h.symbol||'').toUpperCase(), position=h.market+':'+symbol;
+    if(!['BIST','GLOBAL'].includes(h.market)||!Number.isFinite(Number(h.shares))||Number(h.shares)<=0||positions.has(position))return;
+    positions.add(position);
+    const history=receipts.filter(function(d){return d.market===h.market&&String(d.symbol).toUpperCase()===symbol;});
+    const last=history.slice().sort(function(a,b){return b.date.localeCompare(a.date);})[0];
+    const basisYear=last?Number(last.date.slice(0,4)):null;
+    const standard=h.market==='GLOBAL'&&ETF_INCOME_PERIODS[symbol];
+    const months=standard||[...new Set(history.filter(function(d){return Number(d.date.slice(0,4))===basisYear;}).map(function(d){return Number(d.date.slice(5,7));}))];
+    months.forEach(function(month){
+      const period=year+'-'+String(month).padStart(2,'0');
+      if(period<todayMonth||occupied.has(position+':'+period))return;
+      occupy(h.market,symbol,period);
+      events.push({id:'estimate:'+position+':'+period,symbol:symbol,market:h.market,currency:h.currency,status:'estimated',date:null,month:period,basis:standard?'Fonun olağan ödeme dönemine göre':basisYear+' yılı kayıtlarındaki ödeme ayına göre'});
+    });
+  });
+  return events.sort(function(a,b){return a.month.localeCompare(b.month)||(a.date||a.month+'-32').localeCompare(b.date||b.month+'-32')||a.symbol.localeCompare(b.symbol);});
+}
+function incomeStatusLabel(status) { return {announced:'Açıklandı',estimated:'Tahmini',received:'Alındı'}[status]; }
+function incomeSourceLink(url) {
+  try { const parsed=new URL(url);return parsed.protocol==='https:'&&['am.jpmorgan.com','www.schwabassetmanagement.com','api.nasdaq.com','www.nasdaq.com'].includes(parsed.hostname)?parsed.href:null; } catch(_){return null;}
+}
+function renderIncomeEvent(item) {
+  const status=item.status, symbol=escapeReminderText(item.symbol), isReceipt=status==='received', isEstimate=status==='estimated';
+  const subtitle=item.symbol==='JEPQ'?'JPMorgan':item.symbol==='SCHD'?'Schwab':item.market==='BIST'?'BIST':'ABD';
+  const value=isReceipt?fmtMoney(dividendNetNative(item.record),item.currency):!isEstimate&&item.amount!==null?fmtMoney(item.amount,'USD',{decimals:4}):'—';
+  const valueLabel=isReceipt?'Kaydedilen net tutar':!isEstimate&&item.amount!==null?'Brüt / adet':'Tutar henüz açıklanmadı';
+  const dateLabel=isEstimate?AY_ISIMLERI[Number(item.month.slice(5,7))-1]+' içinde':shortDate(item.date);
+  const sourceUrl=!isEstimate&&!isReceipt?incomeSourceLink(item.sourceUrl):null;
+  const canConfirm=status==='announced'&&item.date<=localToday();
+  return `<article class="card income-event" data-income-status="${status}"><div class="income-event-head"><span class="asset-identity">${avatarHtml(item.symbol)}<span><strong>${symbol}</strong><small>${subtitle}</small></span></span><span class="income-status ${status}">${incomeStatusLabel(status)}</span></div><div class="income-event-value"><span class="income-payment-date">${TAB_ICONS.calendar}${dateLabel}</span><span><strong>${value}</strong><small>${valueLabel}</small></span></div><p class="helper-text">${isReceipt?'Hesabına geçti olarak kaydettiğin ödeme.':isEstimate?escapeReminderText(item.basis)+'. Kesin gün henüz açıklanmadı.':escapeReminderText(item.source)+(item.scheduled?' · İlan edilen takvim; tarih değişebilir.':' · Açıklanan ödeme tarihi.')}${item.stale?' Son alınan kayıt; kaynak güncellenemedi.':''}</p>${sourceUrl?'<a class="income-source" href="'+escapeReminderText(sourceUrl)+'" target="_blank" rel="noopener noreferrer">Kaynağı Gör</a>':''}${isReceipt?'<button class="text-button" data-calendar-receipt="'+escapeReminderText(item.record.id)+'">Kaydı Düzenle</button>':canConfirm?'<button class="btn btn-primary income-confirm" data-calendar-confirm="'+escapeReminderText(item.id)+'">Hesabıma Geçti</button>':''}</article>`;
+}
+function renderIncomeReminderLink() {
+  const reason=pushUnavailableReason(), enabled=reminderPrefs.enabled&&!reason;
+  return `<button class="card income-reminder-link" data-nav="reminders"><span class="income-bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg></span><span><strong>Ödeme günü hatırlat</strong><small>JEPQ ve SCHD bildirim tercihlerini yönet</small></span><span class="income-reminder-state">${enabled?'Açık':'Ayarla'}</span></button>`;
+}
+function renderIncomeCalendarStatus() {
+  const stale=etfCalendar.error||etfCalendar.funds.some(function(f){return f.stale;});
+  const message=stale?'Bazı ödeme kaynakları güncellenemedi. Son alınan tarihler işaretlendi; tahminler kesin tarih değildir.':!etfCalendar.loadedAt?'Açıklanan ödeme tarihleri kontrol ediliyor…':'Açıklanan tarihler ETF kaynaklarından, alınan ödemeler kayıtlarından gösterilir.';
+  const checked=etfCalendar.loadedAt?'<span>Son kontrol: '+new Date(etfCalendar.loadedAt).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</span>':'';
+  return `<div class="income-calendar-status" role="status"><p class="helper-text">${message}</p>${checked}<button class="text-button" id="refresh-income-calendar" ${etfCalendar.loading?'disabled':''}>${etfCalendar.loading?'Kontrol ediliyor…':'Takvimi Yenile'}</button></div>`;
+}
 function renderCalendar() {
-  if (state.holdings.length === 0) {
-    return `
-      <div class="empty">
-        <div class="ic ic-lg">${TAB_ICONS.calendar}</div>
-        <h3 style="margin:0 0 4px;">Takvim için pozisyon gerekli</h3>
-        <p>Portföyüne en az bir pozisyon ekle, geçmiş temettü kaydı girdikçe gelecek ödemeler burada tahmin edilir.</p>
-      </div>
-    `;
+  const year=incomeCalendarYear(), month=incomeCalendarMonth(), events=incomeCalendarEvents(year), filter=incomeCalendarFilter();
+  if(month){
+    const period=year+'-'+String(month).padStart(2,'0'), items=events.filter(function(item){return item.month===period&&(filter==='all'||item.status===filter);});
+    return `<div class="analytics-toolbar income-detail-toolbar"><button class="back-button" data-calendar-overview aria-label="Yıllık takvime dön">‹</button><h1>${AY_ISIMLERI[month-1]} ${year}</h1></div><div class="income-filters" role="group" aria-label="Ödeme durumuna göre filtrele">${['all','announced','estimated','received'].map(function(value){return '<button data-income-filter="'+value+'" aria-pressed="'+(filter===value)+'" class="'+(filter===value?'active':'')+'">'+(value==='all'?'Tümü':incomeStatusLabel(value))+'</button>';}).join('')}</div><div class="income-list-heading"><h2>Bu Ayın Ödemeleri</h2><span>${items.length} kayıt</span></div>${items.length?items.map(renderIncomeEvent).join(''):'<section class="card income-empty"><h2>Gösterilecek ödeme yok</h2><p class="helper-text">'+(filter==='all'?'Bu ay için açıklanan ödeme, alınan ödeme kaydı veya tahmini dönem bulunmuyor.':'Bu filtreye uygun ödeme bulunmuyor. Diğer durumları görmek için Tümü’nü seç.')+'</p></section>'}${renderIncomeReminderLink()}${renderIncomeCalendarStatus()}`;
   }
-
-  const projected = allProjectedPayments(12);
-  const now = new Date();
-  const thisMonthPayments = projected.filter(function(p) {
-    const d = new Date(p.date + 'T00:00:00');
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  });
-  const thisMonthTotal = thisMonthPayments.reduce(function(sum, p) { return sum + toTRY(p.perShare * p.shares, p.currency) * (1 - withholdingRateFor(p.market)); }, 0);
-  const thisMonthSymbols = thisMonthPayments.map(function(p){ return p.symbol; });
-
-  // yearly distribution (current calendar year, Jan-Dec) combining actual + projected
-  const year = now.getFullYear();
-  const monthTotals = new Array(12).fill(0);
-  state.dividends.filter(function(d) { return new Date(d.date+'T00:00:00').getFullYear() === year; })
-    .forEach(function(d) { monthTotals[new Date(d.date+'T00:00:00').getMonth()] += dividendNetTRY(d); });
-  projected.filter(function(p) { return new Date(p.date+'T00:00:00').getFullYear() === year; })
-    .forEach(function(p) { monthTotals[new Date(p.date+'T00:00:00').getMonth()] += toTRY(p.perShare*p.shares, p.currency) * (1 - withholdingRateFor(p.market)); });
-
-  const maxMonth = Math.max.apply(null, monthTotals.concat([1]));
-  const maxIdx = monthTotals.indexOf(maxMonth);
-
-  // group projected by month label for the list
-  const groups = {};
-  projected.forEach(function(p) {
-    const d = new Date(p.date + 'T00:00:00');
-    const key = AY_ISIMLERI[d.getMonth()] + ' ' + d.getFullYear();
-    if (!groups[key]) groups[key] = [];
-    groups[key].push(p);
-  });
-  const groupKeys = Object.keys(groups);
-
-  return `
-    <div class="card dark-card">
-      <div class="dark-row">
-        <span class="dark-ic">${TAB_ICONS.calendar}</span>
-        <span class="dark-lbl">BU AY</span>
-      </div>
-      <div class="dark-big">${fmtMoney(thisMonthTotal,'TRY')}</div>
-      <div class="dark-sub">${thisMonthPayments.length} ödeme${thisMonthSymbols.length ? ' · ' + thisMonthSymbols.join(', ') : ''}</div>
-    </div>
-
-    <div class="card dark-card">
-      <div class="dark-row">
-        <span class="dark-ic">${TAB_ICONS.dashboard}</span>
-        <span class="dark-lbl">YILLIK DAĞILIM</span>
-        <span class="dark-year">${year}</span>
-      </div>
-      ${renderYearBars(monthTotals)}
-      <div class="dark-sub" style="margin-top:8px;">En yüksek: ${AY_ISIMLERI[maxIdx]} · ${fmtMoney(maxMonth,'TRY')}</div>
-    </div>
-
-    ${groupKeys.length === 0 ? `
-      <div class="empty">
-        <p>Önümüzdeki 12 ay için tahmini ödeme yok. Temettü sekmesinden en az bir ödeme kaydettikçe buradaki tahminler oluşur.</p>
-      </div>
-    ` : groupKeys.map(function(key) {
-      const items = groups[key];
-      const groupTotal = items.reduce(function(sum,p){ return sum + toTRY(p.perShare*p.shares,p.currency)*(1-withholdingRateFor(p.market)); }, 0);
-      return `
-      <div class="month-group-head">
-        <span>${key.toUpperCase()}</span>
-        <span>${fmtMoney(groupTotal,'TRY')}</span>
-      </div>
-      ${items.map(function(p) {
-        const net = toTRY(p.perShare*p.shares,p.currency) * (1-withholdingRateFor(p.market));
-        return `
-        <div class="card cal-item">
-          ${avatarHtml(p.symbol)}
-          <div class="left" style="flex:1;">
-            <span class="symbol">${p.symbol} <span class="tag ${p.market==='BIST'?'bist':'global'}">${p.market==='BIST'?'BIST':'NYSE'}</span></span>
-            <span class="meta">Tahmini · ${fmtMoney(p.perShare, p.currency, {decimals:2})}/adet · ${p.basedOnYear} baz alınarak</span>
-          </div>
-          <div class="right">
-            <div>${fmtMoney(net,'TRY')}</div>
-            <div class="meta">${fmtDate(p.date)}</div>
-          </div>
-        </div>`;
-      }).join('')}
-    `;
-    }).join('')}
-    <p class="helper-text">Tahminler, geçmiş temettü kayıtlarındaki ödeme sıklığı ve son bilinen tutara göre hesaplanır. Gerçek ödemeler farklı olabilir — kesinleştiğinde Temettü sekmesinden gerçek kaydı gir.</p>
-  `;
+  const counts={announced:0,estimated:0,received:0};events.forEach(function(item){counts[item.status]++;});
+  return `<div class="analytics-toolbar"><h1>Gelir Takvimi</h1><label class="period-picker"><span class="sr-only">Takvim yılı</span><select id="income-calendar-year">${incomeCalendarYears().map(function(value){return '<option value="'+value+'" '+(value===year?'selected':'')+'>'+value+'</option>';}).join('')}</select></label></div><section class="card portfolio-hero analytics-hero income-calendar-hero"><h2>12 Aylık Görünüm</h2><p>Ödemelerini tek yerde takip et</p><div class="income-year-counts"><span><strong>${counts.announced}</strong> Açıklandı</span><span><strong>${counts.estimated}</strong> Tahmini</span><span><strong>${counts.received}</strong> Alındı</span></div></section><div class="income-legend" aria-label="Ödeme durumları">${['announced','estimated','received'].map(function(status){return '<span><i class="income-dot '+status+'" aria-hidden="true"></i>'+incomeStatusLabel(status)+'</span>';}).join('')}</div><div class="income-month-grid">${Array.from({length:12},function(_,index){const number=index+1, period=year+'-'+String(number).padStart(2,'0'), items=events.filter(function(item){return item.month===period;}), current=period===localToday().slice(0,7);const statuses=['announced','estimated','received'].filter(function(status){return items.some(function(item){return item.status===status;});});return '<button class="income-month '+(current?'current':'')+'" data-income-month="'+number+'" aria-label="'+AY_ISIMLERI[index]+' '+year+', '+items.length+' ödeme'+(statuses.length?', '+statuses.map(incomeStatusLabel).join(', '):'')+'" '+(current?'aria-current="date"':'')+'><strong>'+INCOME_MONTHS[index]+'</strong><span class="income-month-dots" aria-hidden="true">'+(statuses.length?statuses.map(function(status){return '<i class="income-dot '+status+'"></i>';}).join(''):'<i class="income-dot empty"></i>')+'</span><small>'+items.length+' ödeme</small></button>';}).join('')}</div><section class="card income-calendar-note"><strong>Tahmini tarihler değişebilir.</strong><p class="helper-text">Tahmini dönemler ödeme sözü değildir. Bildirimler yalnızca JEPQ ve SCHD’nin açıklanan ödeme günlerinde gönderilir. BIST dönemleri geçmiş ödeme kayıtlarından tahmin edilir.</p></section>${!state.holdings.length?'<p class="helper-text income-no-holdings">JEPQ ve SCHD’nin açıklanan takvimini görebilirsin. Portföyüne varlık eklediğinde gelecek dönem tahminleri de görünür.</p>':''}${renderIncomeReminderLink()}${renderIncomeCalendarStatus()}`;
+}
+function attachIncomeCalendarHandlers() {
+  const year=document.getElementById('income-calendar-year');
+  if(year)year.addEventListener('change',function(){state.settings.incomeCalendarYear=Number(this.value);state.settings.incomeCalendarMonth=0;saveState();render();});
+  qsaEach(document,'[data-income-month]',function(button){button.addEventListener('click',function(){state.settings.incomeCalendarMonth=Number(button.dataset.incomeMonth);state.settings.incomeCalendarFilter='all';saveState();render();window.scrollTo(0,0);});});
+  qsaEach(document,'[data-calendar-overview]',function(button){button.addEventListener('click',function(){state.settings.incomeCalendarMonth=0;saveState();render();window.scrollTo(0,0);});});
+  qsaEach(document,'[data-income-filter]',function(button){button.addEventListener('click',function(){state.settings.incomeCalendarFilter=button.dataset.incomeFilter;saveState();render();});});
+  qsaEach(document,'[data-calendar-receipt]',function(button){button.addEventListener('click',function(){const record=state.dividends.find(function(d){return String(d.id)===button.dataset.calendarReceipt;});if(record)openDividendForm(record);});});
+  qsaEach(document,'[data-calendar-confirm]',function(button){button.addEventListener('click',function(){const event=incomeDeclaredEvents().find(function(item){return item.id===button.dataset.calendarConfirm;});if(event&&event.date<=localToday()&&!hasPaymentRecord(event.event))openExpectedPayment(event.event);});});
+  const refresh=document.getElementById('refresh-income-calendar');
+  if(refresh)refresh.addEventListener('click',function(){this.disabled=true;this.textContent='Kontrol ediliyor…';refreshEtfCalendar(true);});
+  refreshEtfCalendar(false);
 }
 
 function renderYearBars(monthTotals) {
@@ -1798,7 +1824,7 @@ function renderSettings() {
     <div class="card">
       <div class="card-title">Telefon Uygulaması</div>
       <p class="helper-text">${phoneInstallHelp()}</p>
-      <p class="helper-text">Sürüm: 2026.12.01.6 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
+      <p class="helper-text">Sürüm: 2026.12.02.7 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
       <button class="btn btn-ghost" id="check-app-update" style="width:100%;">Uygulamayı Güncelle</button>
       <p class="helper-text" id="app-update-status" role="status"></p>
     </div>
@@ -2018,7 +2044,12 @@ function attachSettingsHandlers() {
 
 /* ---------------- Boot ---------------- */
 
-if (new URL(window.location.href).searchParams.get('tab') === 'calendar') state.activeTab = 'calendar';
+if (new URL(window.location.href).searchParams.get('tab') === 'calendar') {
+  state.activeTab = 'calendar';
+  state.settings.incomeCalendarYear = Number(localToday().slice(0,4));
+  state.settings.incomeCalendarMonth = Number(localToday().slice(5,7));
+  state.settings.incomeCalendarFilter = 'all';
+}
 render();
 
 if ('serviceWorker' in navigator) {

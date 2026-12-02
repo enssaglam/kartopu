@@ -459,3 +459,80 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 [data-theme="dark"] .comparison-badge.negative{background:#4D2C27;color:#F1B6A9;}
 [data-theme="dark"] .dividend-bar.selected .bar-month{color:#D9B563;}
 @media(max-width:360px){.analytics-toolbar h1{font-size:19px;}.period-picker select{font-size:12px;padding-left:8px;max-width:143px;}.analytics-shortcuts button{padding:11px 8px;gap:7px;}.analytics-shortcuts strong{font-size:12px;}.shortcut-icon,.shortcut-icon svg{width:20px;height:20px;flex-basis:20px;}.comparison-values{gap:7px;}.comparison-values strong{font-size:18px;}.comparison-badge{font-size:11px;padding:6px 7px;}.report-row-amount{font-size:14px;}}
+
+/* Annual income calendar */
+.income-calendar-hero h2{font-size:27px;letter-spacing:-.04em;color:#fff;font-weight:650;margin-bottom:8px;}
+.income-calendar-hero>p{font-size:15px;}
+.income-year-counts{display:flex;gap:22px;position:relative;z-index:1;margin-top:22px;}
+.income-year-counts>span{font-size:12px;color:#DAE8DF;}
+.income-year-counts strong{display:block;font-size:24px;color:#fff;margin-bottom:3px;}
+.income-legend{display:flex;align-items:center;justify-content:center;gap:17px;padding:13px 10px;margin:-1px 0 17px;background:var(--card-bg);border:1px solid var(--paper-line);border-radius:13px;box-shadow:var(--shadow);}
+.income-legend>span{display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;}
+.income-dot{width:11px;height:11px;display:inline-block;border-radius:50%;flex:0 0 11px;}
+.income-dot.announced{background:#28884E;border:1px solid #28884E;}
+.income-dot.estimated{border:2px solid #AE7D20;background:transparent;}
+.income-dot.received{background:#7E8D84;border:1px solid #7E8D84;}
+.income-dot.empty{width:5px;height:5px;flex-basis:5px;background:var(--paper-line);}
+.income-month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 20px;}
+.income-month{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:97px;padding:12px 7px;border-radius:14px;border:1px solid var(--paper-line);background:var(--card-bg);color:var(--ink);box-shadow:var(--shadow);cursor:pointer;}
+.income-month strong{font-size:21px;line-height:1.2;letter-spacing:-.03em;}
+.income-month small{font-size:12px;color:var(--ink-soft);}
+.income-month-dots{display:flex;align-items:center;justify-content:center;gap:8px;min-height:24px;margin:3px 0;}
+.income-month.current{background:#174A35;color:#fff;border-color:#174A35;}
+.income-month.current small{color:#DEEBE2;}
+.income-month.current .income-dot.announced{background:#fff;border-color:#fff;}
+.income-month.current .income-dot.estimated{border-color:#E8C773;}
+.income-month.current .income-dot.received{background:#B7CCC0;border-color:#B7CCC0;}
+.income-calendar-note{padding:15px 16px;border-left:3px solid var(--gold);}
+.income-calendar-note>strong{font-size:14px;}
+.income-calendar-note>.helper-text{font-size:13px;line-height:1.6;margin:6px 0 0;}
+.income-reminder-link{display:flex;align-items:center;gap:11px;text-align:left;width:100%;background:#EEF4E9;color:var(--ink);padding:17px 14px;border-color:#DDE7D5;}
+.income-bell{width:26px;height:29px;flex:0 0 26px;color:#185437;}
+.income-bell svg{width:26px;height:29px;}
+.income-reminder-link>span:nth-child(2){flex:1;min-width:0;}
+.income-reminder-link strong{display:block;font-size:15px;line-height:1.3;}
+.income-reminder-link small{display:block;font-size:12px;color:var(--ink-soft);line-height:1.5;margin-top:4px;}
+.income-reminder-state{font-size:12px;color:#235C3E;font-weight:650;}
+.income-calendar-status{text-align:center;padding:0 6px 8px;}
+.income-calendar-status .helper-text{font-size:12px;line-height:1.6;}
+.income-calendar-status>span{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:5px;}
+.income-calendar-status>.text-button{min-height:40px;font-size:13px;}
+.income-detail-toolbar{justify-content:flex-start;gap:9px;margin:0 0 20px;}
+.income-detail-toolbar .back-button{font-size:29px;min-width:35px;min-height:40px;color:var(--pine);}
+.income-detail-toolbar h1{font-size:25px;}
+.income-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:24px;}
+.income-filters>button{border:1px solid var(--paper-line);border-radius:24px;min-height:42px;background:var(--card-bg);color:var(--ink-soft);font-size:13px;padding:8px 4px;}
+.income-filters>button.active{background:#174A35;color:#fff;border-color:#174A35;}
+.income-list-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px 15px;}
+.income-list-heading h2{font-size:20px;margin:0;letter-spacing:-.03em;}
+.income-list-heading>span{font-size:12px;color:var(--ink-soft);}
+.income-event{padding:17px;}
+.income-event-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:16px;}
+.income-event-head .asset-identity{min-width:0;}
+.income-event-head .asset-identity strong{font-size:18px;}
+.income-event-head .asset-identity small{font-size:13px;}
+.income-event-head .avatar{height:43px;width:43px;flex-basis:43px;margin-right:12px;}
+.income-status{display:inline-block;white-space:nowrap;font-size:12px;padding:6px 9px;border-radius:8px;line-height:1.25;}
+.income-status.announced{background:#E7F3E8;color:#206B3C;}
+.income-status.estimated{border:1px solid #B18A36;color:#946912;}
+.income-status.received{background:var(--paper-dim);color:var(--ink-soft);}
+.income-event-value{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--paper-line);}
+.income-payment-date{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--ink-soft);}
+.income-payment-date svg{width:19px;height:19px;flex:0 0 19px;}
+.income-event-value>span:last-child{text-align:right;}
+.income-event-value strong{display:block;font-size:23px;letter-spacing:-.03em;}
+.income-event-value small{display:block;font-size:11px;color:var(--ink-soft);margin-top:4px;}
+.income-event>.helper-text{font-size:12px;line-height:1.6;margin:13px 0 0;}
+.income-source{display:inline-block;color:var(--pine);font-size:12px;padding:12px 8px 5px 0;min-height:35px;text-underline-offset:3px;}
+.income-event>.text-button{float:right;font-size:12px;min-height:35px;margin-top:5px;}
+.income-event::after{content:'';display:block;clear:both;}
+.income-confirm{display:block;width:100%;margin-top:12px;min-height:43px;}
+.income-empty h2{font-size:18px;}
+.income-empty p,.income-no-holdings{font-size:14px;line-height:1.6;}
+[data-theme="dark"] .income-reminder-link{background:#20382B;border-color:#34503D;}
+[data-theme="dark"] .income-bell,[data-theme="dark"] .income-reminder-state{color:#B3D9BE;}
+[data-theme="dark"] .income-status.announced{background:#234630;color:#BAE3C1;}
+[data-theme="dark"] .income-status.estimated{color:#E8C773;}
+[data-theme="dark"] .income-dot.estimated{border-color:#D8B35F;}
+[data-theme="dark"] .income-dot.announced{background:#72C98D;border-color:#72C98D;}
+@media(max-width:360px){.income-legend{gap:12px;padding:13px 6px;}.income-legend>span{font-size:12px;gap:5px;}.income-filters{gap:5px;}.income-filters>button{font-size:12px;}.income-month-grid{gap:9px;}.income-event{padding:14px;}.income-payment-date{font-size:14px;}.income-event-value strong{font-size:21px;}.income-reminder-link{gap:9px;padding:15px 12px;}}
