@@ -1,6 +1,6 @@
-const CACHE_NAME = 'kartopu-2026-12-02-reinvest8';
+const CACHE_NAME = 'kartopu-2026-12-04-targets1';
 const CORE = ['./', './index.html', './styles.css', './app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
-const OPTIONAL = ['./logos/doas.png', './logos/tuprs.png', './logos/aksa.png', './logos/schd.png'];
+const OPTIONAL = ['./logos/doas.png', './logos/tuprs.png', './logos/aksa.png', './logos/schd.png', './logos/dgro.webp'];
 const ASSETS = new Set(CORE.concat(OPTIONAL).map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {

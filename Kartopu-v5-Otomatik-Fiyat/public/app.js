@@ -12,6 +12,7 @@ function deepClone(obj) {
 
 const DEFAULT_STATE = {
   holdings: [],
+  buyTargets: [],
   transactions: [],
   dividends: [],
   settings: {
@@ -263,9 +264,12 @@ const LOGOS = {
   'DOAS': 'logos/doas.png',
   'TUPRS': 'logos/tuprs.png',
   'AKSA': 'logos/aksa.png',
+  'DGRO': 'logos/dgro.webp',
   'SCHD': 'logos/schd.png',
 };
 
+const ASSET_NAMES={DGRO:'iShares Core Dividend Growth ETF',SCHD:'Schwab U.S. Dividend Equity ETF',JEPQ:'J.P. Morgan Nasdaq Equity Premium Income ETF',ISMEN:'İş Yatırım',TUPRS:'Tüpraş',DOAS:'Doğuş Otomotiv',AKSA:'Aksa Akrilik',NETGL:'Net Global Lojistik'};
+function assetName(symbol,market){return ASSET_NAMES[symbol] || (market==='BIST'?'BIST hissesi':'ABD hissesi / ETF');}
 function avatarHtml(symbol) {
   const logo = LOGOS[symbol];
   if (logo) {
@@ -600,7 +604,7 @@ function normalizeState(data) {
   }
   if (!['TRY', 'USD'].includes(settings.displayCurrency)) settings.displayCurrency = 'TRY';
   if (!['TRY', 'USD'].includes(settings.dividendGoalCurrency)) settings.dividendGoalCurrency = 'USD';
-  return Object.assign({}, deepClone(DEFAULT_STATE), data, { settings: settings });
+  return Object.assign({}, deepClone(DEFAULT_STATE), data, { settings: settings, buyTargets: Array.isArray(data.buyTargets)?data.buyTargets:[] });
 }
 function displayCurrency() { return state.settings.displayCurrency === 'USD' ? 'USD' : 'TRY'; }
 function fromTRY(value, currency) { return currency === 'USD' ? value / state.settings.usdTryRate : value; }
@@ -1006,6 +1010,7 @@ function render() {
   else if (state.activeTab === 'monthly') screen.innerHTML = renderMonthlySummary();
   else if (state.activeTab === 'growth') screen.innerHTML = renderDividendGrowth();
   else if (state.activeTab === 'reinvest') screen.innerHTML = renderReinvestment();
+  else if (state.activeTab === 'targets') screen.innerHTML = renderTargets();
   else screen.innerHTML = renderMore();
 
   attachGlobalHandlers();
@@ -1016,13 +1021,14 @@ function render() {
   if (state.activeTab === 'dashboard' || state.activeTab === 'dividends') refreshEtfCalendar(false);
   if (state.activeTab === 'monthly' || state.activeTab === 'growth') attachAnalyticsHandlers();
   if (state.activeTab === 'reinvest') attachReinvestmentHandlers();
+  if (state.activeTab === 'targets') attachTargetHandlers();
 }
 
 function renderTopbar() {
   const tab = state.activeTab;
-  const titles = { holdings:'Portföy', dividends:'Temettü', calendar:'Takvim', reminders:'ETF Hatırlatmaları', more:'Diğer', settings:'Ayarlar', snowball:'Kartopu Etkisi' };
+  const titles = { targets:'Hedef Alımlar', holdings:'Portföy', dividends:'Temettü', calendar:'Takvim', reminders:'ETF Hatırlatmaları', more:'Diğer', settings:'Ayarlar', snowball:'Kartopu Etkisi' };
   const years = Array.from(new Set([new Date().getFullYear()-1, new Date().getFullYear(), new Date().getFullYear()+1, receiptYear()].concat(state.dividends.map(function(d){return Number(String(d.date).slice(0,4));})))).filter(Number.isFinite).sort(function(a,b){return b-a;});
-  const title = ['dashboard','monthly','growth','calendar','reinvest'].includes(tab) ? '<div class="brand"><span class="ring" aria-hidden="true"></span><h1>Kartopu</h1></div>' : '<div class="page-title">'+(tab==='reminders'?'<button class="back-button" data-nav="calendar" aria-label="Takvime dön">‹</button>':['settings','snowball'].includes(tab)?'<button class="back-button" data-nav="more" aria-label="Diğer menüsüne dön">‹</button>':'')+'<h1>'+escapeReminderText(titles[tab] || 'Diğer')+'</h1></div>';
+  const title = ['dashboard','monthly','growth','calendar','reinvest'].includes(tab) ? '<div class="brand"><span class="ring" aria-hidden="true"></span><h1>Kartopu</h1></div>' : '<div class="page-title">'+(tab==='reminders'?'<button class="back-button" data-nav="calendar" aria-label="Takvime dön">‹</button>':['settings','snowball','targets'].includes(tab)?'<button class="back-button" data-nav="more" aria-label="Diğer menüsüne dön">‹</button>':'')+'<h1>'+escapeReminderText(titles[tab] || 'Diğer')+'</h1></div>';
   const controls = tab==='dividends' ? `<label class="year-picker"><span class="sr-only">Temettü yılı</span><select id="dividend-year">${years.map(function(y){return `<option value="${y}" ${y===receiptYear()?'selected':''}>${y}</option>`;}).join('')}</select></label><button class="add-button" data-add-dividend aria-label="Temettü ekle">+</button>` : tab==='holdings' ? '<button class="add-button" data-add-holding aria-label="Varlık ekle">+</button>' : '<button class="profile-button" data-nav="settings" aria-label="Ayarları aç">E</button>';
   return `<header class="topbar">${title}<div class="topbar-controls">${controls}</div></header>`;
 }
@@ -1049,7 +1055,7 @@ function renderTabbar() {
     <div class="tabbar">
       ${tabs.map(function(t) {
         return `
-        <button data-tab="${t.id}" aria-label="${t.label}" aria-current="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && ['growth','reinvest'].includes(state.activeTab)) || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'page' : 'false'}" class="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && ['growth','reinvest'].includes(state.activeTab)) || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball'].includes(state.activeTab)) ? 'active' : ''}">
+        <button data-tab="${t.id}" aria-label="${t.label}" aria-current="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && ['growth','reinvest'].includes(state.activeTab)) || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball','targets'].includes(state.activeTab)) ? 'page' : 'false'}" class="${state.activeTab === t.id || (t.id==='dashboard' && state.activeTab==='monthly') || (t.id==='dividends' && ['growth','reinvest'].includes(state.activeTab)) || (t.id==='calendar' && state.activeTab==='reminders') || (t.id==='more' && ['settings','snowball','targets'].includes(state.activeTab)) ? 'active' : ''}">
           <span class="ic">${TAB_ICONS[t.id]}</span>
           <span>${t.label}</span>
         </button>`;
@@ -1154,7 +1160,7 @@ function renderHoldings() {
   holdings.sort(function(a,b) { return sortMode==='name' ? a.symbol.localeCompare(b.symbol) : sortMode==='return' ? (holdingCostNative(b)>0?(holdingCurrentValueNative(b)-holdingCostNative(b))/holdingCostNative(b):0)-(holdingCostNative(a)>0?(holdingCurrentValueNative(a)-holdingCostNative(a))/holdingCostNative(a):0) : holdingValueTRY(b)-holdingValueTRY(a); });
   return `<div class="market-filter" role="group" aria-label="Portföy piyasası">${[{id:'all',label:'Tümü'},{id:'BIST',label:'BIST'},{id:'GLOBAL',label:'ABD'}].map(function(item){return `<button data-market-filter="${item.id}" class="${filter===item.id?'active':''}" aria-pressed="${filter===item.id}">${item.label}</button>`;}).join('')}</div>
     <div class="portfolio-list-heading"><span>${holdings.length} varlık</span><label class="sort-label">Sırala <select id="holding-sort" aria-label="Portföy sıralaması"><option value="value" ${sortMode==='value'?'selected':''}>Değer</option><option value="name" ${sortMode==='name'?'selected':''}>İsim</option><option value="return" ${sortMode==='return'?'selected':''}>Getiri</option></select></label></div>
-    <div class="asset-list">${holdings.map(function(h){const cost=holdingCostNative(h),gain=holdingCurrentValueNative(h)-cost,percent=cost>0?gain/cost:0;return `<button class="card asset-card" data-holding-id="${escapeReminderText(h.id)}"><span class="asset-identity">${avatarHtml(h.symbol)}<span><strong>${escapeReminderText(h.symbol)}</strong><small>${escapeReminderText(({ISMEN:'İş Yatırım',TUPRS:'Tüpraş',DOAS:'Doğuş Otomotiv',AKSA:'Aksa Akrilik',SCHD:'Schwab U.S. Dividend Equity',JEPQ:'J.P. Morgan Nasdaq Equity Premium Income'})[h.symbol] || (h.market==='BIST'?'BIST hissesi':'ABD hissesi / ETF'))}</small><small>${Number(h.shares).toLocaleString('tr-TR')} adet${!hasCurrentPrice(h)?' · Maliyet üzerinden':''}</small></span></span><span class="asset-value"><strong>${fmtMoney(holdingCurrentValueNative(h),h.currency)}</strong><span class="return-pill ${gain<0?'negative':'positive'}">${signedPercent(percent)}</span></span></button>`;}).join('') || `<div class="empty"><h2>${state.holdings.length?'Bu piyasada varlık yok':'Portföyün boş'}</h2><p>Üstteki + düğmesiyle hisse veya ETF ekleyebilirsin.</p><button class="btn btn-primary" data-add-holding>Varlık Ekle</button></div>`}</div>
+    <div class="asset-list">${holdings.map(function(h){const cost=holdingCostNative(h),gain=holdingCurrentValueNative(h)-cost,percent=cost>0?gain/cost:0;return `<button class="card asset-card" data-holding-id="${escapeReminderText(h.id)}"><span class="asset-identity">${avatarHtml(h.symbol)}<span><strong>${escapeReminderText(h.symbol)}</strong><small>${escapeReminderText(({ISMEN:'İş Yatırım',TUPRS:'Tüpraş',DOAS:'Doğuş Otomotiv',AKSA:'Aksa Akrilik',SCHD:'Schwab U.S. Dividend Equity',JEPQ:'J.P. Morgan Nasdaq Equity Premium Income',DGRO:ASSET_NAMES.DGRO})[h.symbol] || (h.market==='BIST'?'BIST hissesi':'ABD hissesi / ETF'))}</small><small>${Number(h.shares).toLocaleString('tr-TR')} adet${!hasCurrentPrice(h)?' · Maliyet üzerinden':''}</small></span></span><span class="asset-value"><strong>${fmtMoney(holdingCurrentValueNative(h),h.currency)}</strong><span class="return-pill ${gain<0?'negative':'positive'}">${signedPercent(percent)}</span></span></button>`;}).join('') || `<div class="empty"><h2>${state.holdings.length?'Bu piyasada varlık yok':'Portföyün boş'}</h2><p>Üstteki + düğmesiyle hisse veya ETF ekleyebilirsin.</p><button class="btn btn-primary" data-add-holding>Varlık Ekle</button></div>`}</div>
     ${renderAllocationCard()}<button class="btn btn-primary refresh-market" id="refresh-prices">Fiyatları ve Kuru Güncelle</button><p class="helper-text refresh-status" id="price-refresh-status" role="status"></p>${renderDataFreshness()}<p class="helper-text valuation-note">Kartlara dokunarak alım ekleyebilir, maliyet ve temettü detaylarını görebilirsin.</p>`;
 }
 
@@ -1355,7 +1361,7 @@ function openBuyForm(h, options) {
       <div class="field-row">
         <div class="field">
           <label>Adet</label>
-          <input type="number" step="any" id="buy-shares" class="mono" placeholder="Örn. 50">
+          <input type="number" step="any" id="buy-shares" class="mono" placeholder="Örn. 50" value="${options.targetId?escapeReminderText(options.targetShares):''}">
         </div>
 
         <div class="field">
@@ -1393,6 +1399,7 @@ function openBuyForm(h, options) {
 
     const result=recordFundedBuy(h,shares,price,date,fxRate,fundingFields.amount());
     if(result.error){alert(result.error);return;}
+    if(options.targetId) applyTargetFill(options.targetId,result.transaction);
 
     saveState();
     overlay.remove();
@@ -1403,7 +1410,7 @@ function openBuyForm(h, options) {
 function openHoldingForm(existing, options) {
   options=options||{};
   const isEdit = !!existing;
-  const h = existing || { market: options.currency==='USD'?'GLOBAL':'BIST', symbol: '', shares: '', avgCost: '', currentPrice: '', currency: options.currency==='USD'?'USD':'TRY' };
+  const h = existing || { market: options.market || (options.currency==='USD'?'GLOBAL':'BIST'), symbol: options.symbol||'', shares: options.targetShares||'', avgCost: '', currentPrice: '', currency: options.currency==='USD'?'USD':'TRY' };
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   overlay.innerHTML = `
@@ -1421,7 +1428,8 @@ function openHoldingForm(existing, options) {
       </div>
       <div class="field">
         <label>Sembol</label>
-        <input type="text" id="f-symbol" placeholder="Örn. THYAO, SCHD, JEPQ" value="${h.symbol}" style="text-transform:uppercase;">
+        <input type="text" id="f-symbol" placeholder="Örn. THYAO, SCHD, JEPQ, DGRO" value="${escapeReminderText(h.symbol)}" style="text-transform:uppercase;">
+        <div id="holding-asset-preview" class="target-preview"></div>
       </div>
       <div class="field-row">
         <div class="field">
@@ -1456,6 +1464,18 @@ function openHoldingForm(existing, options) {
 
   let market = h.market, currency = h.currency;
   const fundingFields=!isEdit?attachBuyFundingFields(overlay,{prefix:'holding-funding',currency:()=>currency,date:()=>overlay.querySelector('#f-buy-date').value,shares:()=>overlay.querySelector('#f-shares').value,price:()=>overlay.querySelector('#f-avgcost').value,watch:['#f-buy-date','#f-shares','#f-avgcost']}):null;
+  const symbolInput=overlay.querySelector('#f-symbol');
+  function updateHoldingPreview(auto){
+    const sym=symbolInput.value.trim().toUpperCase();
+    overlay.querySelector('#holding-asset-preview').innerHTML=ASSET_NAMES[sym]?assetPreview(sym):'';
+    if(auto && !isEdit && ['DGRO','SCHD','JEPQ'].includes(sym)){
+      market='GLOBAL'; currency='USD';
+      qsaEach(overlay,'#seg-market button',b=>b.classList.toggle('active',b.dataset.val===market));
+      qsaEach(overlay,'#seg-currency button',b=>b.classList.toggle('active',b.dataset.val===currency));
+      if(fundingFields){overlay.querySelector('#holding-funding-dividend').value='0';fundingFields.refresh();}
+    }
+  }
+  symbolInput.addEventListener('input',()=>updateHoldingPreview(true)); updateHoldingPreview(false);
   overlay.querySelector('#seg-market').addEventListener('click', function(e) {
     if (e.target.tagName !== 'BUTTON') return;
     market = e.target.dataset.val;
@@ -1481,6 +1501,8 @@ function openHoldingForm(existing, options) {
     const dividendAmount=isEdit?0:fundingFields.amount();
     const fundingError=isEdit?'':validateDividendFunding(currency,purchaseDate,shares*avgCost,dividendAmount);
     if(fundingError){alert(fundingError);return;}
+    if(!isEdit && symbol==='DGRO' && (market!=='GLOBAL'||currency!=='USD')){alert('DGRO için Global ve USD seç.');return;}
+    if(options.targetId && (symbol!==options.symbol || market!==options.market || currency!==options.currency)){alert('Hedef varlığı ve para birimini değiştirmeden kaydet.');return;}
     const record = Object.assign({}, isEdit ? h : {}, {
       id: isEdit ? h.id : uid(),
       market: market, symbol: symbol, shares: shares, avgCost: avgCost, currency: currency,
@@ -1509,6 +1531,7 @@ state.transactions.push({
    ...(fxRate!==null?{fxRate:fxRate}:{}),
    ...(dividendAmount>0?{dividendAmount:dividendAmount}:{})
 });
+    if(options.targetId) applyTargetFill(options.targetId,state.transactions[state.transactions.length-1]);
     }
     saveState();
     overlay.remove();
@@ -1541,7 +1564,7 @@ function renderDividends() {
 }
 
 function renderMore() {
-  return `<section class="card more-intro"><div class="brand"><span class="ring"></span><h2>Kartopu</h2></div><p class="helper-text">Birikimin büyürken her adımı takip et.</p></section><section class="card more-links"><button data-nav="monthly"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>Aylık Özet</strong><small>Ay ay alımların ve alınan temettüler</small></span></button><button data-nav="growth"><span class="more-icon">${TAB_ICONS.dashboard}</span><span><strong>Temettü Büyümesi</strong><small>Gerçek ödemelerle aylık karşılaştırma</small></span></button><button data-nav="reinvest"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Temettüyle Yeniden Yatırım</strong><small>Temettü ve yeni katkı kaynaklarını ayrı takip et</small></span></button><button data-nav="snowball"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Kartopu Etkisi</strong><small>Yeniden yatırım ve büyüme simülasyonu</small></span></button><button data-nav="settings"><span class="more-icon">${TAB_ICONS.settings}</span><span><strong>Ayarlar ve Yedekleme</strong><small>Hedef, görünüm, kur ve veri yedekleri</small></span></button><button data-nav="reminders"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>ETF Hatırlatmaları</strong><small>JEPQ ve SCHD bildirim tercihleri</small></span></button></section><p class="data-freshness">Kartopu · Sürüm 2026.12.02.8</p>`;
+  return `<section class="card more-intro"><div class="brand"><span class="ring"></span><h2>Kartopu</h2></div><p class="helper-text">Birikimin büyürken her adımı takip et.</p></section><section class="card more-links"><button data-nav="targets"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Hedef Alımlar</strong><small>Planlanan hisse ve ETF alımları</small></span></button><button data-nav="monthly"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>Aylık Özet</strong><small>Ay ay alımların ve alınan temettüler</small></span></button><button data-nav="growth"><span class="more-icon">${TAB_ICONS.dashboard}</span><span><strong>Temettü Büyümesi</strong><small>Gerçek ödemelerle aylık karşılaştırma</small></span></button><button data-nav="reinvest"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Temettüyle Yeniden Yatırım</strong><small>Temettü ve yeni katkı kaynaklarını ayrı takip et</small></span></button><button data-nav="snowball"><span class="more-icon">${TAB_ICONS.snowball}</span><span><strong>Kartopu Etkisi</strong><small>Yeniden yatırım ve büyüme simülasyonu</small></span></button><button data-nav="settings"><span class="more-icon">${TAB_ICONS.settings}</span><span><strong>Ayarlar ve Yedekleme</strong><small>Hedef, görünüm, kur ve veri yedekleri</small></span></button><button data-nav="reminders"><span class="more-icon">${TAB_ICONS.calendar}</span><span><strong>ETF Hatırlatmaları</strong><small>JEPQ ve SCHD bildirim tercihleri</small></span></button></section><p class="data-freshness">Kartopu · Sürüm 2026.12.04.1</p>`;
 }
 
 function openDividendForm(existing, prefill) {
@@ -1936,7 +1959,7 @@ function renderSettings() {
     <div class="card">
       <div class="card-title">Telefon Uygulaması</div>
       <p class="helper-text">${phoneInstallHelp()}</p>
-      <p class="helper-text">Sürüm: 2026.12.02.8 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
+      <p class="helper-text">Sürüm: 2026.12.04.1 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
       <button class="btn btn-ghost" id="check-app-update" style="width:100%;">Uygulamayı Güncelle</button>
       <p class="helper-text" id="app-update-status" role="status"></p>
     </div>
@@ -2152,6 +2175,33 @@ function attachSettingsHandlers() {
     saveState();
     render();
   });
+}
+
+/* Hedef alımlar: planlar portföy hesaplamalarından ayrı tutulur. */
+function assetPreview(sym){return `<span class="asset-identity">${avatarHtml(escapeReminderText(sym))}<span><strong>${escapeReminderText(sym)}</strong><small>${escapeReminderText(assetName(sym,''))}</small></span></span>`;}
+let targetMonthFilter='all';
+function targetFilled(t){return (Array.isArray(t.fills)?t.fills:[]).reduce((sum,f)=>sum+(Number(f.shares)||0),0);}
+function targetRemaining(t){return Math.max(0,Number(t.shares)-targetFilled(t));}
+function targetStatus(t){return targetRemaining(t)<=1e-8?'Tamamlandı':targetFilled(t)>0?'Kısmen gerçekleşti':'Planlandı';}
+function applyTargetFill(id,transaction){const t=state.buyTargets.find(x=>x.id===id);if(!t||!transaction)return;if(!Array.isArray(t.fills))t.fills=[];if(!t.fills.some(f=>f.id===transaction.id))t.fills.push({id:transaction.id,shares:transaction.shares,price:transaction.price,date:transaction.date});}
+function renderTargets(){
+ const targets=state.buyTargets.slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const months=Array.from(new Set([localToday().slice(0,7),...targets.map(t=>t.date.slice(0,7))])).sort();
+ const visible=targets.filter(t=>targetMonthFilter==='all'||t.date.slice(0,7)===targetMonthFilter);
+ const total=c=>visible.filter(t=>t.currency===c).reduce((sum,t)=>sum+targetRemaining(t)*Number(t.price||0),0);
+ const missing=visible.filter(t=>targetRemaining(t)>0&&!t.price).length;
+ return `<section class="card target-summary"><div class="target-head"><h2>Hedef Alım Listesi</h2><button class="btn btn-primary" data-target-add>+ Hedef</button></div><p class="helper-text">Planlanan alımlar portföy değerine veya temettü gelirine dahil değildir.</p><div class="field"><label>Planlanan dönem</label><select id="target-month"><option value="all">Tüm aylar</option>${months.map(m=>`<option value="${m}" ${m===targetMonthFilter?'selected':''}>${m}</option>`).join('')}</select></div><div class="target-metrics"><div><small>Kalan USD planı</small><strong>${fmtMoney(total('USD'),'USD')}</strong></div><div><small>Kalan TL planı</small><strong>${fmtMoney(total('TRY'),'TRY')}</strong></div></div>${missing?`<p class="helper-text">${missing} hedefin fiyatı girilmedi; toplam tutara dahil değil.</p>`:''}</section><div class="asset-list">${visible.map(t=>`<section class="card target-card"><div class="target-head">${assetPreview(t.symbol)}<span class="target-status">${targetStatus(t)}</span></div><div class="target-metrics"><div><small>Hedef adet</small><strong>${Number(t.shares).toLocaleString('tr-TR')}</strong></div><div><small>Hedef fiyat</small><strong>${t.price?fmtMoney(t.price,t.currency):'—'}</strong></div><div><small>Toplam hedef</small><strong>${t.price?fmtMoney(t.price*t.shares,t.currency):'—'}</strong></div></div><p class="helper-text">${fmtDate(t.date)} · Gerçekleşen ${targetFilled(t).toLocaleString('tr-TR')} / ${Number(t.shares).toLocaleString('tr-TR')} adet</p>${t.note?`<p class="helper-text">${escapeReminderText(t.note)}</p>`:''}<div class="target-actions"><button class="btn btn-ghost" data-target-edit="${escapeReminderText(t.id)}">Düzenle</button>${targetRemaining(t)>1e-8?`<button class="btn btn-primary" data-target-buy="${escapeReminderText(t.id)}">Gerçekleşen alımı kaydet</button>`:''}</div></section>`).join('')||'<section class="card empty"><h2>Henüz hedef yok</h2><p>Almayı planladığın varlıkları ekle.</p></section>'}</div>`;
+}
+function attachTargetHandlers(){document.getElementById('target-month').addEventListener('change',e=>{targetMonthFilter=e.target.value;render();});qsaEach(document,'[data-target-add]',b=>b.onclick=()=>openTargetForm());qsaEach(document,'[data-target-edit]',b=>b.onclick=()=>openTargetForm(state.buyTargets.find(t=>t.id===b.dataset.targetEdit)));qsaEach(document,'[data-target-buy]',b=>b.onclick=()=>{const t=state.buyTargets.find(x=>x.id===b.dataset.targetBuy);if(!t||targetRemaining(t)<=1e-8)return;const h=state.holdings.find(x=>x.symbol===t.symbol&&x.market===t.market&&x.currency===t.currency);const options={targetId:t.id,targetShares:targetRemaining(t),symbol:t.symbol,market:t.market,currency:t.currency};if(h)openBuyForm(h,options);else openHoldingForm(null,options);});}
+function openTargetForm(existing){
+ const t=existing||{symbol:'',market:'GLOBAL',shares:'',price:'',date:localToday(),note:''};const overlay=document.createElement('div');overlay.className='overlay';
+ const known=Array.from(new Set([...Object.keys(ASSET_NAMES),...state.holdings.map(h=>h.symbol)]));
+ overlay.innerHTML=`<div class="sheet"><div class="sheet-head"><h2>${existing?'Hedefi düzenle':'Yeni hedef alım'}</h2><button class="close-x">✕</button></div><div class="field"><label>Hisse / ETF kodu</label><input id="target-symbol" list="target-symbols" value="${escapeReminderText(t.symbol)}" placeholder="DGRO, SCHD, TUPRS" style="text-transform:uppercase" ${existing&&targetFilled(t)>0?'readonly':''}><datalist id="target-symbols">${known.map(sym=>`<option value="${escapeReminderText(sym)}">${escapeReminderText(assetName(sym,''))}</option>`).join('')}</datalist><div class="target-preview" id="target-preview"></div></div><div class="field"><label>Piyasa / Para birimi</label><select id="target-market" ${existing&&targetFilled(t)>0?'disabled':''}><option value="GLOBAL" ${t.market==='GLOBAL'?'selected':''}>ABD / USD</option><option value="BIST" ${t.market==='BIST'?'selected':''}>BIST / TRY</option></select></div><div class="field-row"><div class="field"><label>Hedef adet</label><input type="number" step="any" min="0" id="target-shares" value="${escapeReminderText(t.shares)}"></div><div class="field"><label>Hedef fiyat (isteğe bağlı)</label><input type="number" step="any" min="0" id="target-price" value="${escapeReminderText(t.price||'')}"></div></div><div class="field"><label>Planlanan alım tarihi</label><input type="date" id="target-date" value="${escapeReminderText(t.date)}"></div><div class="field"><label>Not</label><input id="target-note" value="${escapeReminderText(t.note)}"></div><p class="target-estimate" id="target-estimate"></p><button class="btn btn-primary" id="target-save">Hedefi kaydet</button>${existing?'<button class="btn btn-danger" id="target-delete" style="width:100%;margin-top:8px">Hedefi sil</button>':''}</div>`;
+ document.body.appendChild(overlay);const el=id=>overlay.querySelector('#'+id);const symbol=()=>el('target-symbol').value.trim().toUpperCase();const refresh=()=>{const sym=symbol();el('target-preview').innerHTML=/^[A-Z0-9.\-^=]+$/.test(sym)?assetPreview(sym):'';el('target-estimate').textContent='Planlanan toplam: '+(Number(el('target-price').value)>0?fmtMoney(Number(el('target-shares').value)*Number(el('target-price').value),el('target-market').value==='BIST'?'TRY':'USD'):'Fiyat belirtilmedi');};
+ el('target-symbol').addEventListener('input',()=>{if(['DGRO','SCHD','JEPQ'].includes(symbol()))el('target-market').value='GLOBAL';else if(['ISMEN','TUPRS','DOAS','AKSA','NETGL'].includes(symbol()))el('target-market').value='BIST';refresh();});['target-market','target-shares','target-price'].forEach(id=>el(id).addEventListener('input',refresh));refresh();
+ overlay.querySelector('.close-x').onclick=()=>overlay.remove();overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
+ el('target-save').onclick=()=>{const sym=symbol(),shares=Number(el('target-shares').value),raw=el('target-price').value,price=raw===''?null:Number(raw),date=el('target-date').value,market=el('target-market').value;if((['DGRO','SCHD','JEPQ'].includes(sym)&&market!=='GLOBAL')||! /^(?:[A-Z0-9.\-^=]{1,24})$/.test(sym)||!Number.isFinite(shares)||shares<=0||shares<targetFilled(t)||(price!==null&&(!Number.isFinite(price)||price<=0||!Number.isFinite(shares*price)))||!validReportDate(date)){alert('Sembol, adet, fiyat ve tarihi kontrol et. Hedef adet gerçekleşen adetten az olamaz.');return;}const record={...t,id:t.id||uid(),symbol:sym,market,currency:market==='BIST'?'TRY':'USD',shares,price,date,note:el('target-note').value.trim(),fills:t.fills||[]};if(existing)state.buyTargets=state.buyTargets.map(x=>x.id===t.id?record:x);else state.buyTargets.push(record);saveState();targetMonthFilter='all';overlay.remove();render();};
+ if(existing)el('target-delete').onclick=()=>{if(confirm('Yalnızca hedef silinecek. Gerçek alımlar korunacak. Devam edilsin mi?')){state.buyTargets=state.buyTargets.filter(x=>x.id!==t.id);saveState();overlay.remove();render();}};
 }
 
 /* ---------------- Boot ---------------- */

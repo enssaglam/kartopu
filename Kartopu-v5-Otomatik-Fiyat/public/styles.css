@@ -580,3 +580,21 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 [data-theme="dark"] .reinvest-tip{background:#20382B;border-color:#34503D;}
 [data-theme="dark"] .gold-value,[data-theme="dark"] .funding-available strong{color:#E0BD6B;}
 @media(max-width:360px){.reinvest-balances>div{font-size:13px;}.reinvest-balances strong{font-size:18px;}.reinvest-purchase{padding:13px;}.reinvest-funded-value{padding:7px;}.reinvest-purchase .asset-identity small{font-size:11px;}.reinvest-currency button{padding:10px;}.funding-split strong{font-size:18px;}}
+
+/* Hedef Alımlar — mevcut tema değişkenleriyle sınırlı ek stil */
+.target-summary,.target-card{padding:16px;margin-bottom:12px;}
+.target-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.target-head h2{margin:0;font-size:18px;}
+.target-head .asset-identity{min-width:0;flex:1;}
+.target-preview:empty{display:none;}
+.target-preview{margin-top:10px;padding:10px;background:var(--paper-dim);border-radius:12px;}
+.target-preview .asset-identity,.target-card .asset-identity{display:flex;align-items:center;gap:10px;}
+.target-preview small,.target-card .asset-identity small{display:block;color:var(--ink-soft);font-size:11px;overflow-wrap:anywhere;}
+.target-metrics{display:flex;gap:8px;margin:12px 0;}
+.target-metrics>div{flex:1;min-width:0;background:var(--paper-dim);border-radius:10px;padding:10px 8px;}
+.target-metrics small{display:block;font-size:11px;color:var(--ink-soft);margin-bottom:5px;}
+.target-metrics strong{font-size:14px;overflow-wrap:anywhere;}
+.target-status{font-size:11px;color:var(--green);font-weight:600;max-width:90px;text-align:right;}
+.target-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.target-actions .btn{flex:1;font-size:12px;}
+.target-estimate{padding:12px;background:var(--paper-dim);border-radius:10px;font-weight:600;}
