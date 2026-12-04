@@ -27,6 +27,7 @@ const DEFAULT_STATE = {
     dividendGoalAnnual: 0,
     dividendGoalUSD: 500,
     dividendGoalCurrency: 'USD',
+    dividendGoalsByYear: {},
     displayCurrency: 'TRY',
     dividendView: 'expected',
     snowball: { years: 10, growthRate: 0.08, reinvest: true, monthlyAdd: 0 },
@@ -40,7 +41,7 @@ let state = loadState();
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return deepClone(DEFAULT_STATE);
+    if (!raw) return normalizeState(deepClone(DEFAULT_STATE));
     const parsed = JSON.parse(raw);
     return normalizeState(parsed);
   } catch (e) {
@@ -604,6 +605,19 @@ function normalizeState(data) {
   }
   if (!['TRY', 'USD'].includes(settings.displayCurrency)) settings.displayCurrency = 'TRY';
   if (!['TRY', 'USD'].includes(settings.dividendGoalCurrency)) settings.dividendGoalCurrency = 'USD';
+  const rawGoals = (data.settings || {}).dividendGoalsByYear;
+  settings.dividendGoalsByYear = {};
+  if (rawGoals && typeof rawGoals === 'object' && !Array.isArray(rawGoals)) {
+    Object.entries(rawGoals).forEach(([year, record]) => {
+      if (/^20\d{2}$/.test(year) && record && ['TRY','USD'].includes(record.currency) && Number.isFinite(record.amount) && record.amount >= 0) settings.dividendGoalsByYear[year] = {currency:record.currency,amount:record.amount};
+    });
+  }
+  // Legacy target belongs to 2026, the year of this release; do not copy it to other years.
+  if (!rawGoals || !Object.keys(settings.dividendGoalsByYear).length) {
+    const currency = settings.dividendGoalCurrency;
+    const amount = Number(currency==='USD'?settings.dividendGoalUSD:settings.dividendGoalAnnual);
+    settings.dividendGoalsByYear['2026'] = {currency, amount:Number.isFinite(amount)&&amount>=0?amount:0};
+  }
   return Object.assign({}, deepClone(DEFAULT_STATE), data, { settings: settings, buyTargets: Array.isArray(data.buyTargets)?data.buyTargets:[] });
 }
 function displayCurrency() { return state.settings.displayCurrency === 'USD' ? 'USD' : 'TRY'; }
@@ -619,11 +633,44 @@ function receivedForYear(year) { return state.dividends.filter(function(d) { ret
 function netDividendsInCurrency(year, currency) {
   return incomeReport(year,null,currency).total;
 }
+function currentGoalYear() { return Number(localToday().slice(0,4)); }
+function goalRecord(year) {
+  const record=(state.settings.dividendGoalsByYear||{})[String(year)];
+  return record || {currency:state.settings.dividendGoalCurrency==='TRY'?'TRY':'USD',amount:0};
+}
+function setAnnualGoal(year,currency,amount) {
+  if (!Number.isInteger(year)||year<2000||year>2099||!['TRY','USD'].includes(currency)||!Number.isFinite(amount)||amount<=0) return false;
+  if (!state.settings.dividendGoalsByYear) state.settings.dividendGoalsByYear={};
+  state.settings.dividendGoalsByYear[String(year)]={currency,amount};
+  if (year===currentGoalYear()) {
+    state.settings.dividendGoalCurrency=currency;
+    state.settings[currency==='USD'?'dividendGoalUSD':'dividendGoalAnnual']=amount;
+  }
+  return true;
+}
 function goalSummary(year) {
-  const currency = state.settings.dividendGoalCurrency === 'TRY' ? 'TRY' : 'USD';
-  const goal = currency === 'USD' ? Number(state.settings.dividendGoalUSD || 0) : Number(state.settings.dividendGoalAnnual || 0);
+  const {currency,amount:goal}=goalRecord(year);
   const received = netDividendsInCurrency(year, currency);
-  return { currency: currency, goal: goal, received: received, ratio: goal > 0 ? received / goal : 0, remaining: Math.max(0, goal - received) };
+  return { currency, goal, received, ratio: goal > 0 ? received / goal : 0, remaining: Math.max(0, goal - received) };
+}
+function goalYears(selected) {
+  const now=currentGoalYear(), years=new Set([now-1,now,now+1,now+2,Number(selected)]);
+  Object.keys(state.settings.dividendGoalsByYear||{}).forEach(y=>years.add(Number(y)));
+  state.dividends.forEach(d=>{if(validReportDate(d.date))years.add(Number(d.date.slice(0,4)));});
+  return [...years].filter(y=>Number.isInteger(y)&&y>=2000&&y<=2099).sort((a,b)=>a-b);
+}
+function dashboardGoalYear() { const y=Number(state.settings.goalViewYear);return Number.isInteger(y)&&y>=2000&&y<=2099?y:currentGoalYear(); }
+function openAnnualGoalEditor(initialYear) {
+  const overlay=document.createElement('div'); overlay.className='overlay';
+  overlay.innerHTML=`<div class="sheet annual-goal-sheet" role="dialog" aria-modal="true" aria-label="Yıllık temettü hedefini düzenle"><div class="sheet-head"><h2>Yıllık Temettü Hedefi</h2><button class="close-x" aria-label="Kapat">✕</button></div><div class="field"><label for="annual-goal-year">Hedef yılı</label><input id="annual-goal-year" type="number" min="2000" max="2099" step="1" value="${Number(initialYear)||currentGoalYear()}"></div><div class="goal-currency-row annual-goal-editor-row"><label>Hedef tutarı</label><div class="currency-toggle goal-currency-toggle" role="group" aria-label="Hedef para birimi"><button type="button" data-edit-goal-currency="TRY">TL</button><button type="button" data-edit-goal-currency="USD">USD</button></div></div><div class="field"><input id="annual-goal-amount" type="number" min="0.01" step="any" inputmode="decimal" aria-label="Hedef tutarı"></div><div class="annual-goal-preview" id="annual-goal-preview"></div><p class="helper-text">Hedef, seçilen yıl ve para biriminde sabit kalır. Diğer yıllar ve ödeme kayıtları değişmez.</p><button class="btn btn-primary" id="annual-goal-save">✓ Kaydet</button><button class="btn btn-ghost" id="annual-goal-cancel">İptal</button></div>`;
+  document.body.appendChild(overlay);
+  const el=id=>overlay.querySelector('#'+id), year=()=>Number(el('annual-goal-year').value); let currency;
+  const refresh=()=>{const amount=Number(el('annual-goal-amount').value),y=year();const valid=Number.isInteger(y)&&y>=2000&&y<=2099;const received=valid?netDividendsInCurrency(y,currency):0;overlay.querySelectorAll('[data-edit-goal-currency]').forEach(b=>{const active=b.dataset.editGoalCurrency===currency;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});el('annual-goal-preview').textContent='Mevcut durum: '+fmtMoney(received,currency)+' · '+(amount>0?'Hedefe kalan: '+fmtMoney(Math.max(0,amount-received),currency)+' (%'+Math.round(received/amount*100)+')':'Hedef tutarını gir');el('annual-goal-save').disabled=!(valid&&Number.isFinite(amount)&&amount>0);};
+  const load=()=>{const record=goalRecord(year());currency=record.currency;el('annual-goal-amount').value=record.amount||'';refresh();};
+  el('annual-goal-year').addEventListener('change',load);el('annual-goal-amount').addEventListener('input',refresh);
+  overlay.querySelectorAll('[data-edit-goal-currency]').forEach(b=>b.onclick=()=>{if(currency!==b.dataset.editGoalCurrency){currency=b.dataset.editGoalCurrency;const record=goalRecord(year());el('annual-goal-amount').value=record.currency===currency&&record.amount>0?record.amount:'';refresh();}});
+  const close=()=>overlay.remove();overlay.querySelector('.close-x').onclick=close;el('annual-goal-cancel').onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
+  el('annual-goal-save').onclick=()=>{const y=year();if(!setAnnualGoal(y,currency,Number(el('annual-goal-amount').value)))return;state.settings.goalViewYear=y;saveState();close();render();};load();
 }
 function shortDate(value) {
   return new Date(value + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
@@ -659,15 +706,22 @@ function renderCurrencyToggle() {
 }
 function renderGoalCard(year) {
   const summary = goalSummary(year);
+  const currency = ['TRY','USD'].includes(state.settings.goalDisplayCurrency) ? state.settings.goalDisplayCurrency : summary.currency;
+  const rate = Number(state.settings.usdTryRate);
+  const converted = currency !== summary.currency;
+  const validRate = Number.isFinite(rate) && rate > 0;
+  const money = value => converted && !validRate ? '—' : fmtMoney(converted ? (currency==='USD' ? value/rate : value*rate) : value, currency, {decimals:currency==='USD'?2:0});
   const percent = Math.round(summary.ratio * 100);
   const historical = Number(year) !== Number(localToday().slice(0,4));
   return `<section class="card goal-card" aria-label="Yıllık temettü hedefi">
-    <div class="section-heading"><h2>${historical?'Güncel Hedefle Karşılaştırma':'Yıllık Temettü Hedefi'}</h2><button class="text-button" data-nav="settings" aria-label="Temettü hedefini düzenle">${year}</button></div>
-    <div class="goal-value"><strong>${fmtMoney(summary.received, summary.currency)}</strong><span>/ ${fmtMoney(summary.goal, summary.currency, {decimals:0})}</span></div>
+    <div class="section-heading"><h2>Yıllık Temettü Hedefi</h2>${state.activeTab==='dashboard'?`<select class="goal-year-select" aria-label="Hedef yılı" data-goal-view-year>${goalYears(year).map(y=>`<option value="${y}" ${y===Number(year)?'selected':''}>${y}</option>`).join('')}</select>`:`<span>${year}</span>`}</div>
+    <div class="goal-currency-row"><button class="text-button goal-edit-button" data-edit-annual-goal="${year}">✎ Hedefi düzenle</button><div class="currency-toggle goal-currency-toggle" role="group" aria-label="Temettü hedefi gösterim para birimi"><button data-goal-display-currency="TRY" aria-pressed="${currency==='TRY'}" class="${currency==='TRY'?'active':''}">TL</button><button data-goal-display-currency="USD" aria-pressed="${currency==='USD'}" class="${currency==='USD'?'active':''}">USD</button></div></div>
+    <div class="goal-value"><strong>${money(summary.received)}</strong><span>${summary.goal>0?'/ '+money(summary.goal):'/ Hedef yok'}</span></div>
     <div class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,percent)}" aria-label="Temettü hedefi gerçekleşmesi"><span style="width:${Math.min(100,Math.max(0,percent))}%">${percent>8?'%'+percent:''}</span></div>
-    <div class="goal-remaining"><span>${summary.remaining > 0 ? 'Hedefe kalan' : summary.goal > 0 ? 'Hedef tamamlandı' : 'Hedef belirle'}</span><strong>${fmtMoney(summary.remaining,summary.currency,{decimals:summary.currency==='USD'?2:0})}</strong></div>
-    <div class="goal-received"><span>${historical?year+' yılı net temettüsü':'Bu yıl alınan net temettü'}</span><strong>${fmtMoney(summary.received,summary.currency)}</strong></div>
+    <div class="goal-remaining"><span>${summary.goal<=0?'Hedef belirle':summary.remaining>0?'Hedefe kalan':'Hedef tamamlandı'}</span><strong>${summary.goal>0?money(summary.remaining):'—'}</strong></div>
+    <div class="goal-received"><span>${historical?year+' yılı net temettüsü':'Bu yıl alınan net temettü'}</span><strong>${money(summary.received)}</strong></div>
     ${summary.currency==='USD' && receivedForYear(year).some(function(d){return d.currency==='TRY';}) ? '<p class="helper-text">Farklı para birimindeki ödemeler kayıtlı kurla, kur yoksa güncel kurla çevrilir.</p>' : ''}
+    ${converted ? `<p class="helper-text goal-fx-note">${validRate?'Son kayıtlı kur: 1 USD = '+fmtMoney(rate,'TRY',{decimals:4})+' · Gösterim amaçlı dönüşüm.':'Kur bilgisi geçersiz; dönüşüm yapılamadı.'}</p>` : ''}
   </section>`;
 }
 function renderAllocationCard() {
@@ -721,7 +775,7 @@ function parseOptionalFxRate(value) {
   const number=Number(value);
   return Number.isFinite(number)&&number>0?number:NaN;
 }
-function analyticsCurrency() { return state.settings.dividendGoalCurrency==='TRY'?'TRY':'USD'; }
+function analyticsCurrency() { return goalRecord(currentGoalYear()).currency; }
 function convertReportAmount(amount, record, target) {
   const value = Number(amount);
   if (!Number.isFinite(value) || value < 0 || !['TRY','USD'].includes(record.currency) || !['TRY','USD'].includes(target)) return { amount: null, rateKind: null };
@@ -845,7 +899,7 @@ function renderDividendGrowth() {
   const fullNames=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   const badge=comparison.change!==null?signedPercent(comparison.change):comparison.current.rows.length===0?'Kayıt yok':comparison.previous.rows.length===0?'İlk kayıt':'Önceki tutar 0';
   return `<div class="analytics-toolbar"><h1>Temettü Büyümesi</h1><label class="period-picker"><span class="sr-only">Büyüme yılı</span><select id="growth-year">${availableGrowthYears().map(function(value){return `<option value="${value}" ${value===year?'selected':''}>${value}</option>`;}).join('')}</select></label></div>
-    <section class="card portfolio-hero analytics-hero"><h2>${year===Number(localToday().slice(0,4))?'Bu yıl':year+' yılında'} alınan net temettü</h2><strong class="hero-value">${fmtMoney(annual.total,currency)}</strong><p>${year===Number(localToday().slice(0,4))?'Yıllık hedef':'Güncel yıllık hedef'}: ${fmtMoney(target.goal,target.currency,{decimals:0})}${target.goal>0?' · %'+Math.round(target.ratio*100):''}</p></section>
+    <section class="card portfolio-hero analytics-hero"><h2>${year===Number(localToday().slice(0,4))?'Bu yıl':year+' yılında'} alınan net temettü</h2><strong class="hero-value">${fmtMoney(annual.total,currency)}</strong><p>${year===Number(localToday().slice(0,4))?'Yıllık hedef':'Yıllık hedef'}: ${fmtMoney(target.goal,target.currency,{decimals:0})}${target.goal>0?' · %'+Math.round(target.ratio*100):''}</p></section>
     <section class="card dividend-chart-card"><div class="section-heading"><div><h2>Aylık Net Temettü</h2><p class="helper-text">Alınan ödemeler · ${currency==='USD'?'USD':'TL'}</p></div><span class="chart-selection">${fullNames[month-1]}<strong>${fmtMoney(selected.total,currency)}</strong></span></div>${renderDividendChart(series,month,year)}<p class="helper-text chart-instruction">Ay sütununa dokun veya diğer aylar için kaydır.</p>${!annual.rows.length?'<p class="helper-text report-empty">Bu yıl için gerçekleşmiş ödeme kaydı yok.</p>':''}</section>
     <section class="card income-comparison"><h2>Ay Karşılaştırması</h2><div class="comparison-values"><div><span>${formatReportMonth(comparison.previousMonth)}</span><strong>${fmtMoney(comparison.previous.total,currency)}</strong></div><div><span>${fullNames[month-1]} ${year}</span><strong>${fmtMoney(comparison.current.total,currency)}</strong></div><span class="comparison-badge ${comparison.change!==null&&comparison.change<0?'negative':''}">${badge}</span></div><p class="helper-text">${comparison.change!==null?'Net temettü tutarındaki değişim.':comparison.current.rows.length===0?'Seçilen ayda ödeme kaydı bulunmuyor. Yüzde değişim hesaplanmadı.':comparison.previous.rows.length===0?'Önceki ay için ödeme kaydı yok.':'Önceki ayın net tutarı sıfır olduğu için yüzde hesaplanmadı.'}</p></section>
     ${renderGoalCard(year)}<p class="helper-text valuation-note">Yalnızca kaydedilen, tarihi gelmiş ödemeler gösterilir.${reportRateNote(annual)?' '+escapeReminderText(reportRateNote(annual)):''}</p><button class="btn btn-ghost report-navigation" data-nav="monthly">Aylık Özete Git</button>`;
@@ -1083,6 +1137,11 @@ function attachGlobalHandlers() {
   qsaEach(document, '[data-display-currency]', function(button) {
     button.addEventListener('click', function(){state.settings.displayCurrency=button.dataset.displayCurrency;saveState();render();});
   });
+  qsaEach(document, '[data-edit-annual-goal]', b=>b.addEventListener('click',()=>openAnnualGoalEditor(Number(b.dataset.editAnnualGoal))));
+  qsaEach(document, '[data-goal-view-year]', b=>b.addEventListener('change',()=>{state.settings.goalViewYear=Number(b.value);saveState();render();}));
+  qsaEach(document, '[data-goal-display-currency]', function(button) {
+    button.addEventListener('click', function(){state.settings.goalDisplayCurrency=button.dataset.goalDisplayCurrency;saveState();render();});
+  });
   qsaEach(document, '[data-market-filter]', function(button) {
     button.addEventListener('click', function(){state.holdingsFilter=button.dataset.marketFilter;saveState();render();});
   });
@@ -1148,7 +1207,7 @@ function renderDashboard() {
   const totalDividends = state.dividends.reduce(function(sum,d){return sum+dividendNetTRY(d);},0);
   return `<section class="card portfolio-hero"><div class="hero-heading"><h2>Toplam Portföy</h2>${renderCurrencyToggle()}</div><div class="hero-value-row"><strong class="hero-value">${displayMoney(value)}</strong><span class="hero-return ${pnl<0?'negative':''}">${signedPercent(ratio)}</span></div><div class="hero-metrics"><div><span>Yatırılan</span><strong>${displayMoney(cost)}</strong></div><div><span>Fiyat Kazancı</span><strong>${displayMoney(pnl)}</strong></div><div><span>Temettü</span><strong>${displayMoney(totalDividends)}</strong></div></div></section>
     ${!state.holdings.length ? '<section class="card welcome-card"><h2>İlk adımla başla</h2><p class="helper-text">Varlıklarını eklediğinde portföyün ve dağılımın burada görünecek.</p><button class="btn btn-primary" data-add-holding>Varlık Ekle</button></section>' : ''}
-    ${renderAnalyticsLinks()}${renderGoalCard(year)}${renderUpcomingCard()}${renderLatestReceipts(3)}
+    ${renderAnalyticsLinks()}${renderGoalCard(dashboardGoalYear())}${renderUpcomingCard()}${renderLatestReceipts(3)}
     <button class="btn btn-primary refresh-market" id="refresh-prices">Fiyatları ve Kuru Güncelle</button><p class="helper-text refresh-status" id="price-refresh-status" role="status"></p>${renderDataFreshness()}
     <p class="helper-text valuation-note">Yatırılan tutar, mevcut pozisyonların maliyetidir. Dövizli tutarlar güncel kurla çevrilir; temettü geliri ayrıca gösterilir.</p>`;
 }
@@ -1959,7 +2018,7 @@ function renderSettings() {
     <div class="card">
       <div class="card-title">Telefon Uygulaması</div>
       <p class="helper-text">${phoneInstallHelp()}</p>
-      <p class="helper-text">Sürüm: 2026.12.04.1 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
+      <p class="helper-text">Sürüm: 2026.12.04.2 · Fiyat ve kur yenilemek için internet bağlantısı gerekir.</p>
       <button class="btn btn-ghost" id="check-app-update" style="width:100%;">Uygulamayı Güncelle</button>
       <p class="helper-text" id="app-update-status" role="status"></p>
     </div>
@@ -2007,12 +2066,8 @@ function renderSettings() {
 
     <div class="card">
   <div class="card-title">Temettü Hedefi</div>
-  <div class="field"><label for="set-goal-currency">Hedef para birimi</label><select id="set-goal-currency"><option value="USD" ${s.dividendGoalCurrency==='USD'?'selected':''}>USD · Dolar</option><option value="TRY" ${s.dividendGoalCurrency==='TRY'?'selected':''}>TRY · Türk Lirası</option></select></div>
-  <div class="field">
-    <label for="set-dividend-goal">Yıllık Net Temettü Hedefi (${s.dividendGoalCurrency==='USD'?'$':'₺'})</label>
-    <input type="number" min="0" step="any" id="set-dividend-goal" class="mono" value="${s.dividendGoalCurrency==='USD' ? s.dividendGoalUSD : s.dividendGoalAnnual}">
-    <p class="helper-text">İlerleme, seçilen takvim yılında alınan gerçek ödeme kayıtlarından hesaplanır.</p>
-  </div>
+  <p class="helper-text">Her yıl için ayrı hedef belirleyebilirsin. Geçmiş ödeme kayıtları korunur.</p>
+  <button class="btn btn-ghost" style="width:100%" data-edit-annual-goal="${currentGoalYear()}">Yıllık hedefleri düzenle</button>
 </div>
    <div class="card">
       <div class="card-title">Stopaj Oranları</div>
@@ -2112,12 +2167,6 @@ function attachSettingsHandlers() {
     state.settings.usdTryRate = parseFloat(e.target.value) || state.settings.usdTryRate;
     saveState();
   });
-   document.getElementById('set-dividend-goal').addEventListener('change', function(e) {
-  const key=state.settings.dividendGoalCurrency==='USD'?'dividendGoalUSD':'dividendGoalAnnual';
-  state.settings[key] = Math.max(0, parseFloat(e.target.value) || 0);
-  saveState();
-});
-  document.getElementById('set-goal-currency').addEventListener('change', function(){state.settings.dividendGoalCurrency=this.value;saveState();render();});
   document.getElementById('set-bist-tax').addEventListener('change', function(e) {
     state.settings.bistWithholding = (parseFloat(e.target.value) || 0) / 100;
     saveState();

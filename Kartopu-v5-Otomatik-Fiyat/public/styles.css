@@ -598,3 +598,21 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 .target-actions{display:flex;gap:8px;flex-wrap:wrap;}
 .target-actions .btn{flex:1;font-size:12px;}
 .target-estimate{padding:12px;background:var(--paper-dim);border-radius:10px;font-weight:600;}
+
+/* Independent display currency for the annual dividend goal. */
+.goal-currency-row{display:flex;justify-content:flex-end;margin:-5px 0 10px;}
+.goal-currency-toggle{border-color:var(--paper-line);background:var(--paper-dim);}
+.goal-currency-toggle button{color:var(--ink);}
+.goal-currency-toggle button.active{background:var(--gold);color:#14291C;}
+.goal-card .goal-value{flex-wrap:wrap;}
+.goal-fx-note{margin:9px 0 0;font-size:11px;}
+
+/* Annual dividend goal only */
+.goal-card .goal-currency-row{justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px;}
+.goal-edit-button{color:var(--gold);font-size:13px;font-weight:650;padding:8px 0;}
+.goal-year-select{border:1px solid var(--paper-line);border-radius:9px;padding:6px 8px;background:var(--paper-dim);color:var(--ink);font-size:14px;max-width:90px;}
+.annual-goal-sheet .annual-goal-editor-row{justify-content:space-between;align-items:center;margin:10px 0;}
+.annual-goal-sheet .annual-goal-editor-row label{color:var(--ink);font-weight:600;font-size:14px;}
+.annual-goal-preview{padding:12px;background:var(--paper-dim);border-radius:10px;color:var(--ink);font-size:14px;line-height:1.55;}
+.annual-goal-sheet>.btn{width:100%;margin-top:9px;}
+.annual-goal-sheet .btn:disabled{opacity:.5;}
